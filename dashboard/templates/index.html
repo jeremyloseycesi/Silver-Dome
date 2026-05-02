@@ -507,24 +507,23 @@ html, body {
 
 /* Site marker */
 .site-marker {
-  width: 14px; height: 14px;
+  width: 24px; height: 24px;
   border-radius: 50%;
-  background: rgba(45, 114, 210, 0.20);
-  border: 1.5px solid var(--primary);
-}
-
-@keyframes site-pulse {
-  0%, 100% { opacity: 0.7; }
-  50% { opacity: 1; }
+  background: rgba(255, 255, 255, 0.15);
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 4px rgba(255,255,255,0.08);
 }
 
 .site-label-div {
-  font-family: var(--mono);
-  font-size: 10px;
+  font-family: var(--sans);
+  font-size: 13px;
   font-weight: 600;
-  color: var(--primary);
+  color: #fff;
   white-space: nowrap;
-  background: transparent !important;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+  background: rgba(0,0,0,0.5) !important;
+  padding: 2px 8px !important;
+  border-radius: 3px !important;
   border: none !important;
   box-shadow: none !important;
   letter-spacing: 1px;
@@ -884,7 +883,7 @@ html, body {
     L.marker([SITE_LAT, SITE_LNG], {
       icon: L.divIcon({
         className: "site-label-div",
-        html: "SHACK15",
+        html: "SHACK 15",
         iconSize: [55, 14],
         iconAnchor: [-6, 6]
       })
