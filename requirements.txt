@@ -1,0 +1,20 @@
+# Silver Dome — Dependencies
+# Core
+numpy>=1.24
+
+# RF Sensor (RTL-SDR)
+pyrtlsdr>=0.2.92
+
+# Visual Sensor
+opencv-python>=4.8
+ultralytics>=8.0
+
+# GPIO (Raspberry Pi only — install on Pi)
+# RPi.GPIO>=0.7.1
+# gpiozero>=2.0
+
+# Foundry API
+requests>=2.31
+
+# Utilities
+python-dotenv>=1.0

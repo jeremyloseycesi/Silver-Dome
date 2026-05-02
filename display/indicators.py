@@ -126,13 +126,16 @@ class StatusIndicator:
             self._blink_thread.start()
 
     def update_from_confidence(self, confidence: float) -> None:
-        """Automatically choose state based on confidence score."""
+        """Automatically choose state based on confidence score. Skips if already in target state."""
         if confidence >= self._THRESH_TRACKING:
-            self.set_tracking()
+            if self._state != "tracking":
+                self.set_tracking()
         elif confidence >= self._THRESH_DETECTING:
-            self.set_detecting()
+            if self._state != "detecting":
+                self.set_detecting()
         else:
-            self.set_all_clear()
+            if self._state != "all_clear":
+                self.set_all_clear()
 
     @property
     def state(self) -> str:
