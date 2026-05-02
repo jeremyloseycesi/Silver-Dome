@@ -4,3 +4,4 @@ __pycache__/
 threat_queue.json
 silver_dome.log
 *.pt
+.vercel
