@@ -2,6 +2,14 @@
 
 Zero hardware experience required. Follow in order.
 
+## Priority
+
+**Phase 1: RF-Based Drone Detection** — Get the RTL-SDR producing real FFT data on the dashboard. This is the core demo: passive detection of 2.4 GHz emitters (phones, drones) with real-time spectrum visualization.
+
+**Phase 2 (if time permits): Multi-Sensor Fusion with Physical Response** — Wire up PIR, camera, gimbal, and laser. Show confidence escalating across modalities (0.20 → 0.65 → 0.90) with a physical gimbal lock-on.
+
+---
+
 ## What You Need (Besides Your Components)
 
 Grab these from the hackathon supply table:
@@ -43,7 +51,67 @@ LED RED-> GPIO13 33 | o   o | 34  GND
 
 ---
 
-## Step 1: PIR Motion Sensor (5 min)
+# Phase 1: RF-Based Drone Detection
+
+This is the priority. Get this working first.
+
+## Step 1: RTL-SDR USB Dongle (1 min)
+
+**What it does**: RF sensor. Passively detects radio signals from drones, phones, and other 2.4 GHz emitters. Shows real-time FFT power spikes on the dashboard.
+
+Just plug it into a USB port on the Pi. Attach the antenna.
+
+Install the driver on the Pi:
+```bash
+sudo apt-get install -y rtl-sdr librtlsdr-dev
+pip3 install pyrtlsdr
+```
+
+**Test it**: Walk a phone (with WiFi/Bluetooth on) near the antenna. You should see 2.4 GHz power spikes in the FFT output.
+
+## Step 2: LEDs (10 min)
+
+**What they do**: Green = all clear, Amber = RF anomaly detected, Red = high-confidence threat.
+
+Each LED has two legs:
+- **Long leg** = positive (anode) — connects through a resistor to the GPIO pin
+- **Short leg** = negative (cathode) — connects to GND
+
+**For each LED, on the breadboard:**
+```
+GPIO pin ---> [220 ohm resistor] ---> LED long leg (+)
+                                       LED short leg (-) ---> GND
+```
+
+**Wiring (do this 3 times, once per LED):**
+
+| LED Color | GPIO | Pi Physical Pin | GND Pin |
+|-----------|------|-----------------|---------|
+| Green     | GPIO 5  | Pin 29 | Pin 30 |
+| Amber     | GPIO 6  | Pin 31 | Pin 30 |
+| Red       | GPIO 13 | Pin 33 | Pin 34 |
+
+If you don't have 220 ohm resistors, anything from 100-470 ohm works. The LED will just be dimmer or brighter.
+
+**Test it**: `python3 -m display.indicators`
+
+## Step 3: Dashboard (2 min)
+
+No wiring needed. Start the system and open the dashboard:
+```bash
+SILVER_DOME_SIMULATE=false python3 main.py --site-id SHACK15
+# Open http://<pi-ip>:8080
+```
+
+You should see the radar display with real-time RF spectrum data. Walk a phone near the antenna to see detection events appear.
+
+---
+
+# Phase 2: Multi-Sensor Fusion + Gimbal Lock-On
+
+Only start this after Phase 1 is solid. This adds PIR, camera, distance, and the physical gimbal so the system can correlate multiple sensors and physically point at a threat.
+
+## Step 4: PIR Motion Sensor (5 min)
 
 **What it does**: Detects movement via heat (infrared). Wide cone, ~7m range.
 
@@ -77,9 +145,7 @@ Just plug 3 jumper wires:
 
 **Test it**: `SILVER_DOME_SIMULATE=false python3 -m sensors.pir_sensor` — wave your hand in front of it.
 
----
-
-## Step 2: HC-SR04 Distance Sensor (10 min)
+## Step 5: HC-SR04 Distance Sensor (10 min)
 
 **What it does**: Sends ultrasonic pings, measures how long they take to bounce back. Gives distance in meters.
 
@@ -123,56 +189,16 @@ Echo pin ---> [1K resistor] ---> Pi GPIO 21 (Pin 40)
 
 **Test it**: `SILVER_DOME_SIMULATE=false python3 -m sensors.distance_sensor` — put your hand in front of the "eyes" at different distances.
 
----
+## Step 6: Camera (1 min)
 
-## Step 3: LEDs (10 min)
+Plug the laptop webcam (USB) into the Pi. Or use the Pi Camera Module (ribbon cable).
 
-**What they do**: Green = all clear, Amber = detecting, Red = tracking/locked.
-
-Each LED has two legs:
-- **Long leg** = positive (anode) — connects through a resistor to the GPIO pin
-- **Short leg** = negative (cathode) — connects to GND
-
-**For each LED, on the breadboard:**
-```
-GPIO pin ---> [220 ohm resistor] ---> LED long leg (+)
-                                       LED short leg (-) ---> GND
+Install on Pi:
+```bash
+pip3 install opencv-python ultralytics
 ```
 
-**Wiring (do this 3 times, once per LED):**
-
-| LED Color | GPIO | Pi Physical Pin | GND Pin |
-|-----------|------|-----------------|---------|
-| Green     | GPIO 5  | Pin 29 | Pin 30 |
-| Amber     | GPIO 6  | Pin 31 | Pin 30 |
-| Red       | GPIO 13 | Pin 33 | Pin 34 |
-
-If you don't have 220 ohm resistors, anything from 100-470 ohm works. The LED will just be dimmer or brighter.
-
-**Test it**: `python3 -m display.indicators`
-
----
-
-## Step 4: Laser (2 min)
-
-**What it does**: Points at the target when locked on. Just turns on/off.
-
-If it's a simple laser module with 2 pins (+ and -):
-| Laser Pin | Connects To | Pi Physical Pin |
-|-----------|-------------|-----------------|
-| + (or S)  | GPIO 27     | Pin 13          |
-| - (or GND)| GND         | Pin 14          |
-
-If it's a laser module with 3 pins (S, +, -):
-| Laser Pin | Connects To | Pi Physical Pin |
-|-----------|-------------|-----------------|
-| S (signal)| GPIO 27     | Pin 13          |
-| + (VCC)   | 3.3V        | Pin 17          |
-| - (GND)   | GND         | Pin 14          |
-
----
-
-## Step 5: Stepper Motor + A4988 Driver (15 min)
+## Step 7: Stepper Motor + A4988 Driver (15 min)
 
 **What it does**: Pan axis. Rotates the distance sensor and laser to point at the target. 360 degrees with precise control.
 
@@ -214,9 +240,7 @@ If it's a laser module with 3 pins (S, +, -):
 
 **Test it**: `python3 -m gimbal.controller` — the motor should turn through 90/180/270/360 degrees.
 
----
-
-## Step 6: Servo Motor (5 min)
+## Step 8: Servo Motor (5 min)
 
 **What it does**: Tilt axis. Points up/down.
 
@@ -227,30 +251,22 @@ Servos have 3 wires (usually color-coded):
 | Power      | Red             | 5V          | Pin 2 or 4      |
 | Ground     | Brown/Black     | GND         | Pin 6 or 9      |
 
----
+## Step 9: Laser (2 min)
 
-## Step 7: RTL-SDR USB Dongle (1 min)
+**What it does**: Points at the target when locked on. Just turns on/off.
 
-**What it does**: RF sensor. Detects radio signals from drones.
+If it's a simple laser module with 2 pins (+ and -):
+| Laser Pin | Connects To | Pi Physical Pin |
+|-----------|-------------|-----------------|
+| + (or S)  | GPIO 27     | Pin 13          |
+| - (or GND)| GND         | Pin 14          |
 
-Just plug it into a USB port on the Pi. Attach the antenna.
-
-Install the driver on the Pi:
-```bash
-sudo apt-get install -y rtl-sdr librtlsdr-dev
-pip3 install pyrtlsdr
-```
-
----
-
-## Step 8: Camera (1 min)
-
-Plug the laptop webcam (USB) into the Pi. Or use the Pi Camera Module (ribbon cable).
-
-Install on Pi:
-```bash
-pip3 install opencv-python ultralytics
-```
+If it's a laser module with 3 pins (S, +, -):
+| Laser Pin | Connects To | Pi Physical Pin |
+|-----------|-------------|-----------------|
+| S (signal)| GPIO 27     | Pin 13          |
+| + (VCC)   | 3.3V        | Pin 17          |
+| - (GND)   | GND         | Pin 14          |
 
 ---
 
@@ -293,7 +309,7 @@ On the Pi:
 git clone https://github.com/Mukund2/Silver-Dome.git
 cd Silver-Dome
 pip3 install -r requirements.txt
-python3 main.py --site-id FOB-ALPHA
+python3 main.py --site-id SHACK15
 ```
 
 Dashboard opens at `http://<pi-ip>:8080`
@@ -310,4 +326,5 @@ Dashboard opens at `http://<pi-ip>:8080`
 | Distance sensor reads -1 | Check voltage divider on Echo. Check Trig/Echo pin assignment. |
 | PIR fires constantly | Turn sensitivity pot down. Move away from heat sources. |
 | LEDs don't light | Check polarity (long leg = +). Check resistor is connected. |
+| RTL-SDR not found | Run `rtl_test` to check. Try a different USB port. Check `lsusb` for the device. |
 | Dashboard blank | Check firewall. Try `http://localhost:8080` on the Pi itself. |
