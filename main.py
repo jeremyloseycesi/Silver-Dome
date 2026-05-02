@@ -129,6 +129,7 @@ def main():
     visual.release()
     gimbal.stand_down()
     indicators.cleanup()
+    gimbal.cleanup()
 
     # Wait for threads
     for name, thread, _ in threads:
