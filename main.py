@@ -24,6 +24,7 @@ from fusion.engine import FusionEngine
 from gimbal.controller import GimbalController
 from comms.foundry_client import FoundryClient
 from display.indicators import StatusIndicator
+from dashboard.server import DashboardServer
 
 
 def setup_logging():
@@ -76,6 +77,11 @@ def main():
 
     foundry = FoundryClient()
 
+    # --- Dashboard ---
+    dashboard = DashboardServer(port=8080)
+    dashboard.start()
+    log.info("Dashboard: %s", dashboard.url)
+
     rf = RFSensor()
     pir = PIRSensor()
 
@@ -86,6 +92,7 @@ def main():
         distance_sensor=distance,
         status_indicator=indicators,
         foundry_client=foundry,
+        dashboard=dashboard,
     )
 
     # --- Start threads ---
@@ -135,6 +142,7 @@ def main():
     gimbal.stand_down()
     indicators.cleanup()
     gimbal.cleanup()
+    dashboard.stop()
 
     # Wait for threads
     for name, thread, _ in threads:

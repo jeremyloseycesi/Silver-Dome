@@ -89,7 +89,10 @@ class DashboardServer:
     def stop(self):
         """Request the server to shut down."""
         log.info("Dashboard server shutting down")
-        self._sio.stop()
+        try:
+            self._sio.stop()
+        except RuntimeError:
+            pass  # "Working outside of request context" on shutdown — harmless
 
     def push_state(self, state: dict):
         """Broadcast a state snapshot to every connected WebSocket client."""

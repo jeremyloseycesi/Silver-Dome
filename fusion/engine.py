@@ -49,6 +49,7 @@ class FusionEngine:
         distance_sensor=None,
         status_indicator=None,
         foundry_client=None,
+        dashboard=None,
     ) -> None:
         self._event_queue = event_queue
         self._gimbal = gimbal_controller
@@ -56,6 +57,7 @@ class FusionEngine:
         self._distance = distance_sensor
         self._status = status_indicator
         self._foundry = foundry_client
+        self._dashboard = dashboard
 
         # Latest distance reading (meters), updated during tracking
         self._current_range_m: float = -1.0
@@ -85,6 +87,9 @@ class FusionEngine:
 
         # Track last commanded bearing to avoid redundant pan commands
         self._last_bearing: float = -1.0
+
+        # Recent threat log for dashboard (max 20 entries)
+        self._threat_log: list[dict] = []
 
     # ------------------------------------------------------------------
     # Thread lifecycle
@@ -145,6 +150,9 @@ class FusionEngine:
 
         # 5. Actions based on confidence
         self._act(confidence, active_types)
+
+        # 6. Push state to dashboard
+        self._push_dashboard(confidence, active_types)
 
     # ------------------------------------------------------------------
     # Queue / window management
@@ -388,6 +396,17 @@ class FusionEngine:
             self._last_foundry_write = now
             logger.info("Foundry write: %s  conf=%.2f  level=%s  bearing=%.1f",
                         threat.threat_id, confidence, threat.threat_level, bearing)
+            # Add to dashboard threat log
+            self._threat_log.insert(0, {
+                "id": threat.threat_id[:8],
+                "timestamp": threat.timestamp,
+                "confidence": confidence,
+                "bearing": bearing,
+                "range": self._current_range_m,
+                "sensors": sorted(active_types),
+                "level": threat.threat_level,
+            })
+            self._threat_log = self._threat_log[:20]  # keep last 20
         except Exception:
             logger.exception("Foundry write failed for threat %s", threat.threat_id)
 
@@ -400,6 +419,39 @@ class FusionEngine:
                 if key not in meta:
                     meta[key] = evt.metadata
         return meta
+
+    # ------------------------------------------------------------------
+    # Dashboard push
+    # ------------------------------------------------------------------
+
+    def _push_dashboard(self, confidence: float, active_types: set[str]) -> None:
+        """Send current state to the web dashboard."""
+        if self._dashboard is None:
+            return
+        try:
+            if confidence >= config.LASER_LOCK_THRESHOLD:
+                status = "TRACKING"
+            elif confidence >= config.GIMBAL_SCAN_THRESHOLD:
+                status = "DETECTING"
+            else:
+                status = "ALL_CLEAR"
+
+            state = {
+                "threat_level": ThreatObject.level_from_confidence(confidence),
+                "confidence": round(confidence, 3),
+                "bearing_deg": round(self._last_bearing if self._last_bearing >= 0 else 0, 1),
+                "range_m": round(self._current_range_m, 2) if self._current_range_m > 0 else None,
+                "active_sensors": sorted(active_types),
+                "status": status,
+                "gimbal_bearing": round(self._gimbal.current_bearing, 1),
+                "laser_active": self._laser_locked,
+                "site_id": config.SITE_ID,
+                "threats": self._threat_log,
+                "radar_points": [],  # populated by scan sweep if implemented
+            }
+            self._dashboard.push_state(state)
+        except Exception:
+            pass  # never let dashboard errors break fusion
 
 
 # ---------------------------------------------------------------------------
