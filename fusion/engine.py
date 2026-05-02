@@ -46,14 +46,19 @@ class FusionEngine:
         event_queue: queue.Queue,
         gimbal_controller,
         visual_sensor,
-        status_indicator,
-        foundry_client,
+        distance_sensor=None,
+        status_indicator=None,
+        foundry_client=None,
     ) -> None:
         self._event_queue = event_queue
         self._gimbal = gimbal_controller
         self._visual = visual_sensor
+        self._distance = distance_sensor
         self._status = status_indicator
         self._foundry = foundry_client
+
+        # Latest distance reading (meters), updated during tracking
+        self._current_range_m: float = -1.0
 
         # Sliding window of recent events
         self._window: list[SensorEvent] = []
@@ -221,6 +226,17 @@ class FusionEngine:
                 except Exception:
                     logger.exception("Failed to command gimbal pan")
 
+        # c2. Measure distance when tracking
+        if confidence >= config.GIMBAL_SCAN_THRESHOLD and self._distance is not None:
+            try:
+                range_m = self._distance.measure()
+                if range_m > 0:
+                    self._current_range_m = range_m
+                    logger.info("Distance: %.2f m at bearing %.1f",
+                                range_m, self._last_bearing)
+            except Exception:
+                logger.exception("Distance measurement failed")
+
         # d. Laser lock (only fire once per engagement)
         if confidence >= config.LASER_LOCK_THRESHOLD:
             if not self._laser_locked:
@@ -257,6 +273,7 @@ class FusionEngine:
                         logger.exception("Failed to set ALL CLEAR / stand_down")
                     self._is_clear = True
                     self._last_bearing = -1.0
+                    self._current_range_m = -1.0
         elif confidence > 0.0:
             self._is_clear = False
 
@@ -358,6 +375,7 @@ class FusionEngine:
         threat = ThreatObject(
             confidence=confidence,
             bearing_deg=bearing,
+            range_m=self._current_range_m,
             active_sensors=sorted(active_types),
             threat_level=ThreatObject.level_from_confidence(confidence),
             site_id=config.SITE_ID,

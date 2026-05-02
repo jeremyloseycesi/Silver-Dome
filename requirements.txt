@@ -16,5 +16,9 @@ ultralytics>=8.0
 # Foundry API
 requests>=2.31
 
+# Dashboard
+flask>=3.0
+flask-socketio>=5.3
+
 # Utilities
 python-dotenv>=1.0

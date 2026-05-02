@@ -27,6 +27,7 @@ class ThreatObject:
     timestamp: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     confidence: float = 0.0
     bearing_deg: float = 0.0
+    range_m: float = -1.0         # distance in meters, -1 if unknown
     tilt_deg: float = 0.0
     active_sensors: list = field(default_factory=list)
     threat_level: str = "LOW"  # LOW | MEDIUM | HIGH
@@ -40,6 +41,7 @@ class ThreatObject:
             "timestamp": self.timestamp,
             "confidence": self.confidence,
             "bearingDeg": self.bearing_deg,
+            "rangeM": self.range_m,
             "tiltDeg": self.tilt_deg,
             "activeSensors": self.active_sensors,
             "threatLevel": self.threat_level,

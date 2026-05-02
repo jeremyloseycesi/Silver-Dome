@@ -196,6 +196,7 @@ def _dict_to_threat(d: dict) -> ThreatObject:
         timestamp=d["timestamp"],
         confidence=d["confidence"],
         bearing_deg=d["bearingDeg"],
+        range_m=d.get("rangeM", -1.0),
         tilt_deg=d["tiltDeg"],
         active_sensors=d["activeSensors"],
         threat_level=d["threatLevel"],

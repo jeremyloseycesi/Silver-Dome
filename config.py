@@ -117,6 +117,14 @@ FOUNDRY_ONTOLOGY_ID = os.getenv("FOUNDRY_ONTOLOGY_ID", "")
 FOUNDRY_OBJECT_TYPE = os.getenv("FOUNDRY_OBJECT_TYPE", "ThreatObject")
 
 # ---------------------------------------------------------------------------
+# Distance Sensor
+# ---------------------------------------------------------------------------
+DISTANCE_TRIG_PIN = 20
+DISTANCE_ECHO_PIN = 21
+DISTANCE_MAX_RANGE_M = 4.0
+DISTANCE_TIMEOUT_S = 0.03  # 30ms timeout for ultrasonic
+
+# ---------------------------------------------------------------------------
 # Logging
 # ---------------------------------------------------------------------------
 LOG_LEVEL = os.getenv("SILVER_DOME_LOG_LEVEL", "INFO")

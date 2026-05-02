@@ -19,6 +19,7 @@ import config
 from sensors.rf_sensor import RFSensor
 from sensors.pir_sensor import PIRSensor
 from sensors.visual_sensor import VisualSensor
+from sensors.distance_sensor import DistanceSensor
 from fusion.engine import FusionEngine
 from gimbal.controller import GimbalController
 from comms.foundry_client import FoundryClient
@@ -70,6 +71,8 @@ def main():
     indicators.set_all_clear()
 
     visual = VisualSensor()
+    distance = DistanceSensor()
+    log.info("Distance sensor: %s", distance.get_type())
 
     foundry = FoundryClient()
 
@@ -80,6 +83,7 @@ def main():
         event_queue=event_queue,
         gimbal_controller=gimbal,
         visual_sensor=visual,
+        distance_sensor=distance,
         status_indicator=indicators,
         foundry_client=foundry,
     )
@@ -127,6 +131,7 @@ def main():
     pir.stop()
     fusion.stop()
     visual.release()
+    distance.cleanup()
     gimbal.stand_down()
     indicators.cleanup()
     gimbal.cleanup()
