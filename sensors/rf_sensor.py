@@ -27,6 +27,7 @@ class RFSensor:
     def __init__(self):
         self._running = False
         self._lock = threading.Lock()
+        self._stop_event = threading.Event()
         self._sdr = None
         self._simulate = config.SIMULATE
         self._noise_floor_db: float | None = None
@@ -81,6 +82,7 @@ class RFSensor:
     def stop(self) -> None:
         with self._lock:
             self._running = False
+        self._stop_event.set()
 
     @property
     def running(self) -> bool:
@@ -153,7 +155,8 @@ class RFSensor:
             except Exception:
                 logger.exception("Error during RF scan")
 
-            time.sleep(config.RF_SCAN_INTERVAL)
+            if self._stop_event.wait(timeout=config.RF_SCAN_INTERVAL):
+                break
 
     # ------------------------------------------------------------------
     # Simulation path
@@ -165,9 +168,8 @@ class RFSensor:
 
         while self.running:
             try:
-                # Random detection every 3-8 seconds
-                time.sleep(random.uniform(3.0, 8.0))
-                if not self.running:
+                # Random detection every 3-8 seconds — use Event for fast stop
+                if self._stop_event.wait(timeout=random.uniform(3.0, 8.0)):
                     break
 
                 spike = random.uniform(

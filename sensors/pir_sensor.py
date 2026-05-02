@@ -20,6 +20,7 @@ class PIRSensor:
     def __init__(self):
         self._running = False
         self._lock = threading.Lock()
+        self._stop_event = threading.Event()
         self._simulate = config.SIMULATE
         self._gpio = None
 
@@ -62,6 +63,7 @@ class PIRSensor:
     def stop(self) -> None:
         with self._lock:
             self._running = False
+        self._stop_event.set()
 
     @property
     def running(self) -> bool:
@@ -107,9 +109,8 @@ class PIRSensor:
 
         while self.running:
             try:
-                # Random trigger every 4-10 seconds
-                time.sleep(random.uniform(4.0, 10.0))
-                if not self.running:
+                # Random trigger every 4-10 seconds — use Event for fast stop
+                if self._stop_event.wait(timeout=random.uniform(4.0, 10.0)):
                     break
 
                 evt = SensorEvent(

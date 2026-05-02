@@ -8,8 +8,6 @@ import logging
 import queue
 import threading
 import time
-from dataclasses import asdict
-
 import config
 from models import SensorEvent, ThreatObject
 
@@ -79,6 +77,9 @@ class FusionEngine:
 
         # Track whether laser is currently locked to avoid repeated lock_on calls
         self._laser_locked: bool = False
+
+        # Track last commanded bearing to avoid redundant pan commands
+        self._last_bearing: float = -1.0
 
     # ------------------------------------------------------------------
     # Thread lifecycle
@@ -205,14 +206,17 @@ class FusionEngine:
                 except Exception:
                     logger.exception("Failed to update status indicator after visual")
 
-        # c. Gimbal pan to bearing
+        # c. Gimbal pan to bearing (only when bearing changes significantly)
         if confidence >= config.GIMBAL_SCAN_THRESHOLD:
             bearing = self._compute_bearing()
-            logger.debug("Commanding gimbal to bearing=%.1f deg", bearing)
-            try:
-                self._gimbal.pan_to(bearing)
-            except Exception:
-                logger.exception("Failed to command gimbal pan")
+            # Only pan if bearing changed by more than stepper resolution (1.8 deg)
+            if abs(bearing - self._last_bearing) > 2.0 or self._last_bearing < 0:
+                logger.debug("Commanding gimbal to bearing=%.1f deg", bearing)
+                try:
+                    self._gimbal.pan_to(bearing)
+                    self._last_bearing = bearing
+                except Exception:
+                    logger.exception("Failed to command gimbal pan")
 
         # d. Laser lock (only fire once per engagement)
         if confidence >= config.LASER_LOCK_THRESHOLD:
@@ -249,6 +253,7 @@ class FusionEngine:
                     except Exception:
                         logger.exception("Failed to set ALL CLEAR / stand_down")
                     self._is_clear = True
+                    self._last_bearing = -1.0
         elif confidence > 0.0:
             self._is_clear = False
 
@@ -290,21 +295,35 @@ class FusionEngine:
         """
         Determine the best bearing estimate from available sensor hints.
 
+        Visual sensor returns a camera-relative offset (degrees from frame center).
+        We convert to absolute bearing ONCE using the gimbal position at scan time,
+        then cache it on the event to avoid re-applying the offset on subsequent ticks.
+
         Priority:
-          1. Visual bearing_hint (most accurate, pixel-derived)
+          1. Visual bearing (most accurate, pixel-derived)
           2. RF bearing_hint
-          3. Default 0.0 (scan mode / current gimbal position)
+          3. Current gimbal position (hold position / scan mode)
         """
         visual_bearing = None
         rf_bearing = None
 
         with self._window_lock:
             for evt in reversed(self._window):  # most recent first
-                if evt.sensor_type == "visual" and evt.bearing_hint >= 0:
-                    visual_bearing = evt.bearing_hint
+                if evt.sensor_type == "visual" and evt.bearing_hint != -1:
+                    # Check if we already computed absolute bearing for this event
+                    if "absolute_bearing" in evt.metadata:
+                        visual_bearing = evt.metadata["absolute_bearing"]
+                    else:
+                        # First time seeing this visual event — compute absolute bearing
+                        # bearing_hint is offset from camera center at time of scan
+                        current_pan = self._gimbal.current_bearing
+                        visual_bearing = (current_pan + evt.bearing_hint) % 360.0
+                        evt.metadata["absolute_bearing"] = visual_bearing
+                        logger.debug("Computed absolute bearing: offset %.1f + gimbal %.1f = %.1f",
+                                     evt.bearing_hint, current_pan, visual_bearing)
                     break
             for evt in reversed(self._window):
-                if evt.sensor_type == "rf" and evt.bearing_hint >= 0:
+                if evt.sensor_type == "rf" and evt.bearing_hint != -1:
                     rf_bearing = evt.bearing_hint
                     break
 
@@ -315,8 +334,10 @@ class FusionEngine:
             logger.debug("Bearing source: RF (%.1f deg)", rf_bearing)
             return rf_bearing
 
-        logger.debug("Bearing source: default scan (0.0 deg)")
-        return 0.0
+        # Hold current position
+        current = self._gimbal.current_bearing
+        logger.debug("Bearing source: current gimbal position (%.1f deg)", current)
+        return current
 
     # ------------------------------------------------------------------
     # Foundry write (deduplicated)
@@ -381,14 +402,25 @@ if __name__ == "__main__":
     # ------------------------------------------------------------------
 
     class _StubGimbal:
+        _bearing = 0.0
+
+        @property
+        def current_bearing(self) -> float:
+            return self._bearing
+
         def pan_to(self, deg: float) -> None:
+            self._bearing = deg % 360.0
             logger.info("[STUB GIMBAL] pan_to(%.1f)", deg)
 
         def laser_on(self) -> None:
             logger.info("[STUB GIMBAL] laser_on()")
 
-        def lock_on(self) -> None:
-            logger.info("[STUB GIMBAL] lock_on()")
+        def laser_off(self) -> None:
+            logger.info("[STUB GIMBAL] laser_off()")
+
+        def lock_on(self, bearing_deg: float = 0.0, tilt_deg: float = 90.0) -> None:
+            self._bearing = bearing_deg % 360.0
+            logger.info("[STUB GIMBAL] lock_on(bearing=%.1f, tilt=%.1f)", bearing_deg, tilt_deg)
 
         def stand_down(self) -> None:
             logger.info("[STUB GIMBAL] stand_down()")
@@ -404,14 +436,14 @@ if __name__ == "__main__":
                     sensor_type="visual",
                     timestamp=time.time(),
                     confidence=0.75,
-                    bearing_hint=45.0,
+                    bearing_hint=15.0,
                     metadata={"yolo_class": "person", "simulated": True},
                 )
             return None
 
     class _StubFoundry:
-        def write(self, threat: ThreatObject) -> None:
-            logger.info("[STUB FOUNDRY] write(%s)", threat.to_dict())
+        def write_threat(self, threat: ThreatObject) -> None:
+            logger.info("[STUB FOUNDRY] write_threat(%s)", threat.to_dict())
 
     # ------------------------------------------------------------------
     # Build and feed the engine
