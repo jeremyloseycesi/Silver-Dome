@@ -13,11 +13,9 @@ import os
 import signal
 import sys
 import threading
-import time
 from queue import Queue
 
 import config
-from models import SensorEvent, ThreatObject
 from sensors.rf_sensor import RFSensor
 from sensors.pir_sensor import PIRSensor
 from sensors.visual_sensor import VisualSensor
@@ -128,6 +126,7 @@ def main():
     rf.stop()
     pir.stop()
     fusion.stop()
+    visual.release()
     gimbal.stand_down()
     indicators.cleanup()
 

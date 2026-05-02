@@ -88,8 +88,6 @@ class VisualSensor:
     # ------------------------------------------------------------------
 
     def _scan_hardware(self) -> Optional[SensorEvent]:
-        import cv2  # already verified available
-
         ret, frame = self._cap.read()
         if not ret or frame is None:
             logger.warning("Failed to capture frame from camera")

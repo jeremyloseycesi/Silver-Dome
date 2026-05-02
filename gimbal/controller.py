@@ -13,39 +13,27 @@ import config
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
-# GPIO abstraction — real or simulated
+# GPIO abstraction — try to import RPi.GPIO once, but defer simulate decision
+# to __init__ time so that --simulate flag is respected.
 # ---------------------------------------------------------------------------
-_simulate = config.SIMULATE
-
+_GPIO_AVAILABLE = False
 try:
-    if _simulate:
-        raise ImportError("simulation requested")
     import RPi.GPIO as GPIO
+    _GPIO_AVAILABLE = True
 except ImportError:
     GPIO = None
-    _simulate = True
-    logger.info("RPi.GPIO unavailable or simulation mode — GPIO calls will be logged only")
-
-
-def _setup_gpio():
-    """Initialise BCM GPIO pins.  No-op in simulation mode."""
-    if _simulate:
-        logger.info("[SIM] GPIO.setmode(BCM) + pin setup skipped")
-        return
-    GPIO.setmode(GPIO.BCM)
-    GPIO.setwarnings(False)
-    GPIO.setup(config.STEPPER_STEP_PIN, GPIO.OUT, initial=GPIO.LOW)
-    GPIO.setup(config.STEPPER_DIR_PIN, GPIO.OUT, initial=GPIO.LOW)
-    GPIO.setup(config.STEPPER_ENABLE_PIN, GPIO.OUT, initial=GPIO.HIGH)  # active-low: HIGH = disabled
-    GPIO.setup(config.SERVO_TILT_PIN, GPIO.OUT)
-    GPIO.setup(config.LASER_PIN, GPIO.OUT, initial=GPIO.LOW)
 
 
 class GimbalController:
     """Thread-safe pan/tilt/laser controller for the Silver Dome gimbal."""
 
     def __init__(self):
-        _setup_gpio()
+        # Determine simulate mode at construction time (after argparse has run)
+        self._sim = config.SIMULATE or not _GPIO_AVAILABLE
+        if not _GPIO_AVAILABLE and not config.SIMULATE:
+            logger.info("RPi.GPIO unavailable — GPIO calls will be logged only")
+
+        self._setup_gpio()
 
         # Stepper state
         self._step_pos = 0  # current position in steps (0 = home)
@@ -57,13 +45,26 @@ class GimbalController:
         # Servo PWM handle
         self._tilt_pwm = None
         self._tilt_angle = 90.0
-        if not _simulate:
+        if not self._sim:
             self._tilt_pwm = GPIO.PWM(config.SERVO_TILT_PIN, config.SERVO_FREQ)
             self._tilt_pwm.start(self._angle_to_duty(self._tilt_angle))
 
         self._laser_active = False
 
-        logger.info("GimbalController initialised (simulate=%s)", _simulate)
+        logger.info("GimbalController initialised (simulate=%s)", self._sim)
+
+    def _setup_gpio(self):
+        """Initialise BCM GPIO pins. No-op in simulation mode."""
+        if self._sim:
+            logger.info("[SIM] GPIO.setmode(BCM) + pin setup skipped")
+            return
+        GPIO.setmode(GPIO.BCM)
+        GPIO.setwarnings(False)
+        GPIO.setup(config.STEPPER_STEP_PIN, GPIO.OUT, initial=GPIO.LOW)
+        GPIO.setup(config.STEPPER_DIR_PIN, GPIO.OUT, initial=GPIO.LOW)
+        GPIO.setup(config.STEPPER_ENABLE_PIN, GPIO.OUT, initial=GPIO.HIGH)
+        GPIO.setup(config.SERVO_TILT_PIN, GPIO.OUT)
+        GPIO.setup(config.LASER_PIN, GPIO.OUT, initial=GPIO.LOW)
 
     # ------------------------------------------------------------------
     # Helpers
@@ -75,16 +76,16 @@ class GimbalController:
         return config.SERVO_MIN_DUTY + (angle / 180.0) * (config.SERVO_MAX_DUTY - config.SERVO_MIN_DUTY)
 
     def _enable_stepper(self):
-        if not _simulate:
+        if not self._sim:
             GPIO.output(config.STEPPER_ENABLE_PIN, GPIO.LOW)  # active-low enable
 
     def _disable_stepper(self):
-        if not _simulate:
+        if not self._sim:
             GPIO.output(config.STEPPER_ENABLE_PIN, GPIO.HIGH)
 
     def _step_once(self):
         """Pulse the STEP pin once."""
-        if _simulate:
+        if self._sim:
             return
         GPIO.output(config.STEPPER_STEP_PIN, GPIO.HIGH)
         time.sleep(self._step_delay)
@@ -127,7 +128,7 @@ class GimbalController:
             )
 
             try:
-                if not _simulate:
+                if not self._sim:
                     GPIO.output(config.STEPPER_DIR_PIN, GPIO.HIGH if direction > 0 else GPIO.LOW)
                 else:
                     logger.info("[SIM] DIR=%s", "CW" if direction > 0 else "CCW")
@@ -159,7 +160,7 @@ class GimbalController:
         degrees = max(0.0, min(180.0, degrees))
         duty = self._angle_to_duty(degrees)
         try:
-            if _simulate:
+            if self._sim:
                 logger.info("[SIM] tilt_to(%.1f) duty=%.2f%%", degrees, duty)
             else:
                 self._tilt_pwm.ChangeDutyCycle(duty)
@@ -174,7 +175,7 @@ class GimbalController:
     def laser_on(self):
         """Activate the laser designator."""
         try:
-            if _simulate:
+            if self._sim:
                 logger.info("[SIM] LASER ON")
             else:
                 GPIO.output(config.LASER_PIN, GPIO.HIGH)
@@ -185,7 +186,7 @@ class GimbalController:
     def laser_off(self):
         """Deactivate the laser designator."""
         try:
-            if _simulate:
+            if self._sim:
                 logger.info("[SIM] LASER OFF")
             else:
                 GPIO.output(config.LASER_PIN, GPIO.LOW)
@@ -218,7 +219,7 @@ class GimbalController:
             self.laser_off()
             if self._tilt_pwm is not None:
                 self._tilt_pwm.stop()
-            if not _simulate:
+            if not self._sim:
                 GPIO.cleanup()
         except Exception:
             logger.exception("Error during GPIO cleanup")

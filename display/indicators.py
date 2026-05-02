@@ -15,17 +15,15 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import config  # noqa: E402
 
 # ---------------------------------------------------------------------------
-# GPIO abstraction — use RPi.GPIO when available, else simulate
+# GPIO abstraction — try to import RPi.GPIO once, defer simulate decision
+# to __init__ so --simulate flag is respected.
 # ---------------------------------------------------------------------------
-_simulate = config.SIMULATE
-
+_GPIO_AVAILABLE = False
 try:
-    if _simulate:
-        raise ImportError("simulation requested")
     import RPi.GPIO as GPIO  # type: ignore
+    _GPIO_AVAILABLE = True
 except ImportError:
     GPIO = None  # type: ignore
-    _simulate = True
 
 
 class StatusIndicator:
@@ -40,12 +38,13 @@ class StatusIndicator:
         self._blink_event = threading.Event()  # set = stop blinking
         self._blink_thread: threading.Thread | None = None
         self._state: str = "off"
+        self._sim = config.SIMULATE or not _GPIO_AVAILABLE
 
         self._green = config.LED_GREEN_PIN
         self._amber = config.LED_AMBER_PIN
         self._red = config.LED_RED_PIN
 
-        if not _simulate:
+        if not self._sim:
             GPIO.setwarnings(False)
             GPIO.setmode(GPIO.BCM)
             for pin in (self._green, self._amber, self._red):
@@ -63,7 +62,7 @@ class StatusIndicator:
         self._blink_event.clear()
 
     def _write_pin(self, pin: int, state: bool) -> None:
-        if not _simulate:
+        if not self._sim:
             GPIO.output(pin, GPIO.HIGH if state else GPIO.LOW)
 
     def _all_off(self) -> None:
@@ -71,7 +70,7 @@ class StatusIndicator:
             self._write_pin(pin, False)
 
     def _log_sim(self, label: str, colour: str) -> None:
-        if _simulate:
+        if self._sim:
             print(f"[{colour}] {label}")
 
     def _blink_loop(self) -> None:
@@ -80,7 +79,7 @@ class StatusIndicator:
         while not self._blink_event.is_set():
             on = not on
             self._write_pin(self._red, on)
-            if _simulate:
+            if self._sim:
                 tag = "RED   " if on else "      "
                 print(f"[{tag}] ALERT {'*' if on else ' '}", flush=True)
             self._blink_event.wait(timeout=0.5)
@@ -147,7 +146,7 @@ class StatusIndicator:
             self._stop_blink()
             self._all_off()
             self._state = "off"
-        if not _simulate:
+        if not self._sim:
             GPIO.cleanup([self._green, self._amber, self._red])
 
 

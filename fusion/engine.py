@@ -210,7 +210,10 @@ class FusionEngine:
         if confidence >= config.GIMBAL_SCAN_THRESHOLD:
             bearing = self._compute_bearing()
             # Only pan if bearing changed by more than stepper resolution (1.8 deg)
-            if abs(bearing - self._last_bearing) > 2.0 or self._last_bearing < 0:
+            # Use angular difference that handles 360° wrap-around
+            delta = abs(bearing - self._last_bearing)
+            angular_diff = min(delta, 360.0 - delta)
+            if angular_diff > 2.0 or self._last_bearing < 0:
                 logger.debug("Commanding gimbal to bearing=%.1f deg", bearing)
                 try:
                     self._gimbal.pan_to(bearing)
