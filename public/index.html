@@ -3,35 +3,36 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SILVER DOME | Threat Console</title>
+<title>Silver Dome</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <style>
 /* ================================================================
-   SILVER DOME  --  Palantir Foundry-Inspired Operator Console
+   SILVER DOME  --  Operational Dashboard
+   Clean, functional, Palantir-inspired design
    ================================================================ */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
-  --bg:          #0a0f1a;
-  --bg-panel:    #0d1526;
-  --bg-card:     #111b2e;
-  --text:        #e0e6ed;
-  --text-dim:    #5a7090;
-  --text-muted:  #3a5068;
-  --cyan:        #00d4ff;
-  --cyan-dim:    rgba(0,212,255,0.25);
-  --green:       #00ff88;
-  --green-dim:   rgba(0,255,136,0.25);
-  --amber:       #ffaa00;
-  --amber-dim:   rgba(255,170,0,0.25);
-  --red:         #ff3366;
-  --red-dim:     rgba(255,51,102,0.25);
-  --purple:      #b480ff;
-  --border:      #1a2a3a;
-  --border-glow: rgba(0,212,255,0.12);
-  --mono:        'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
-  --sans:        -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --bg:           #12161e;
+  --bg-panel:     #181d27;
+  --bg-card:      #1e2430;
+  --bg-hover:     #242a38;
+  --border:       #2a3142;
+  --text:         #e2e6ed;
+  --text-secondary: #8b95a8;
+  --text-dim:     #555f73;
+  --primary:      #00b4d8;
+  --primary-soft: rgba(0, 180, 216, 0.12);
+  --warning:      #e8a735;
+  --warning-soft: rgba(232, 167, 53, 0.12);
+  --danger:       #dc3d55;
+  --danger-soft:  rgba(220, 61, 85, 0.12);
+  --success:      #34b87a;
+  --success-soft: rgba(52, 184, 122, 0.12);
+  --mono:         'JetBrains Mono', monospace;
+  --sans:         'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
 html, body {
@@ -39,7 +40,7 @@ html, body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--sans);
-  font-size: 14px;
+  font-size: 13px;
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
 }
@@ -49,34 +50,41 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 24px;
-  height: 48px;
+  padding: 0 16px;
+  height: 40px;
   border-bottom: 1px solid var(--border);
-  background: linear-gradient(180deg, #0f1929 0%, var(--bg) 100%);
+  background: var(--bg-panel);
   flex-shrink: 0;
 }
 
-.topbar-left { display: flex; align-items: center; gap: 20px; }
-.topbar-right { display: flex; align-items: center; gap: 20px; }
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
 
 .logo {
   font-family: var(--mono);
-  font-size: 16px;
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 4px;
-  color: var(--cyan);
-  text-shadow: 0 0 12px rgba(0,212,255,0.4);
+  letter-spacing: 3px;
+  color: var(--text);
 }
 
-.topbar-tag {
+.site-tag {
   font-family: var(--mono);
   font-size: 11px;
-  letter-spacing: 1px;
-  color: var(--text-dim);
-  padding: 3px 10px;
+  color: var(--text-secondary);
+  padding: 2px 8px;
   border: 1px solid var(--border);
   border-radius: 3px;
-  background: rgba(0,212,255,0.04);
+  background: var(--bg);
 }
 
 .conn-indicator {
@@ -85,658 +93,547 @@ html, body {
   gap: 6px;
   font-family: var(--mono);
   font-size: 10px;
-  letter-spacing: 1px;
   color: var(--text-dim);
 }
 
 .conn-dot {
-  width: 7px; height: 7px;
+  width: 6px; height: 6px;
   border-radius: 50%;
-  background: var(--red);
-  box-shadow: 0 0 6px var(--red);
-  transition: background 0.3s, box-shadow 0.3s;
+  background: var(--danger);
+  transition: background 0.3s;
 }
 .conn-dot.connected {
-  background: var(--green);
-  box-shadow: 0 0 8px var(--green);
+  background: var(--success);
+}
+
+.status-badge {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  padding: 3px 10px;
+  border: 1px solid;
+  border-radius: 3px;
+}
+.status-badge.all-clear {
+  color: var(--primary);
+  border-color: rgba(0, 180, 216, 0.3);
+  background: var(--primary-soft);
+}
+.status-badge.detecting {
+  color: var(--warning);
+  border-color: rgba(232, 167, 53, 0.3);
+  background: var(--warning-soft);
+}
+.status-badge.tracking {
+  color: var(--danger);
+  border-color: rgba(220, 61, 85, 0.4);
+  background: var(--danger-soft);
 }
 
 .clock {
   font-family: var(--mono);
-  font-size: 12px;
-  letter-spacing: 1px;
+  font-size: 11px;
   color: var(--text-dim);
 }
 
-/* ---- Status Badge (top bar) ---- */
-.status-badge {
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 2px;
-  padding: 4px 14px;
-  border: 1px solid;
-  border-radius: 3px;
-  transition: all 0.4s ease;
-}
-.status-badge.all-clear   { color: var(--green); border-color: var(--green); background: var(--green-dim); box-shadow: 0 0 8px rgba(0,255,136,0.15); }
-.status-badge.detecting   { color: var(--amber); border-color: var(--amber); background: var(--amber-dim); box-shadow: 0 0 8px rgba(255,170,0,0.15); animation: badge-pulse-amber 1.5s ease-in-out infinite; }
-.status-badge.tracking    { color: var(--red);   border-color: var(--red);   background: var(--red-dim);   box-shadow: 0 0 12px rgba(255,51,102,0.25); animation: badge-pulse-red 0.8s ease-in-out infinite; }
-
-@keyframes badge-pulse-amber {
-  0%, 100% { box-shadow: 0 0 8px rgba(255,170,0,0.15); }
-  50%      { box-shadow: 0 0 18px rgba(255,170,0,0.35); }
-}
-@keyframes badge-pulse-red {
-  0%, 100% { box-shadow: 0 0 12px rgba(255,51,102,0.25); }
-  50%      { box-shadow: 0 0 28px rgba(255,51,102,0.5); }
-}
-
 /* ---- Main Layout ---- */
-.main-grid {
+.main-layout {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  grid-template-rows: 1fr auto auto;
-  height: calc(100vh - 48px);
-  gap: 0;
+  grid-template-columns: 320px 1fr;
+  grid-template-rows: 1fr;
+  height: calc(100vh - 40px);
 }
 
-/* ---- Panel Containers ---- */
-.panel {
+/* ---- Left Sidebar ---- */
+.sidebar {
   border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  background: var(--bg-panel);
 }
-.panel:last-of-type { border-right: none; }
 
-.panel-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 16px;
+.sidebar-section {
   border-bottom: 1px solid var(--border);
-  background: rgba(0,212,255,0.02);
-  flex-shrink: 0;
-}
-
-.panel-title {
-  font-family: var(--mono);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 3px;
-  color: var(--text-dim);
-  text-transform: uppercase;
-}
-
-.panel-body {
-  flex: 1;
-  overflow: hidden;
-  position: relative;
-}
-
-/* ---- RADAR PANEL (left) ---- */
-.radar-panel .panel-body {
-  display: flex;
-  align-items: center;
-  justify-content: center;
   padding: 12px;
 }
 
-#radarCanvas {
-  border-radius: 50%;
-  background: #060c18;
-}
-
-/* ---- DETECTION FEED (center) ---- */
-.feed-panel .panel-body {
-  overflow-y: auto;
-  padding: 0;
-}
-
-.feed-list {
-  display: flex;
-  flex-direction: column;
-  padding: 6px 0;
-}
-
-.feed-entry {
-  font-family: var(--mono);
-  font-size: 11px;
-  line-height: 1.6;
-  padding: 3px 14px;
-  border-left: 2px solid transparent;
-  animation: feed-slide-in 0.3s ease-out;
-  transition: opacity 0.5s ease;
-}
-
-.feed-entry .feed-time {
-  color: var(--text-muted);
-  margin-right: 6px;
-}
-
-.feed-entry .feed-tag {
-  font-weight: 600;
-  margin-right: 6px;
-  letter-spacing: 1px;
-}
-
-.feed-entry.rf     { border-left-color: var(--cyan);   }
-.feed-entry.rf .feed-tag     { color: var(--cyan);   }
-.feed-entry.rf .feed-msg     { color: rgba(0,212,255,0.8); }
-
-.feed-entry.pir    { border-left-color: var(--green);  }
-.feed-entry.pir .feed-tag    { color: var(--green);  }
-.feed-entry.pir .feed-msg    { color: rgba(0,255,136,0.8); }
-
-.feed-entry.visual { border-left-color: var(--purple); }
-.feed-entry.visual .feed-tag { color: var(--purple); }
-.feed-entry.visual .feed-msg { color: rgba(180,128,255,0.8); }
-
-.feed-entry.distance { border-left-color: var(--amber); }
-.feed-entry.distance .feed-tag { color: var(--amber); }
-.feed-entry.distance .feed-msg { color: rgba(255,170,0,0.8); }
-
-.feed-entry.fused-high {
-  border-left-color: var(--red);
-  background: rgba(255,51,102,0.06);
-}
-.feed-entry.fused-high .feed-tag { color: var(--red); font-weight: 700; }
-.feed-entry.fused-high .feed-msg { color: rgba(255,51,102,0.9); }
-
-.feed-entry.fused-medium {
-  border-left-color: var(--amber);
-  background: rgba(255,170,0,0.04);
-}
-.feed-entry.fused-medium .feed-tag { color: var(--amber); }
-.feed-entry.fused-medium .feed-msg { color: rgba(255,170,0,0.85); }
-
-.feed-entry.fused-low {
-  border-left-color: var(--green);
-}
-.feed-entry.fused-low .feed-tag { color: var(--green); }
-.feed-entry.fused-low .feed-msg { color: rgba(0,255,136,0.8); }
-
-/* Threat detected banner entry */
-.feed-entry.threat-banner {
-  background: rgba(255,51,102,0.12);
-  border-left-color: var(--red);
-  border-left-width: 3px;
-  padding: 6px 14px;
-  margin: 2px 0;
-  animation: threat-flash-feed 0.6s ease-out, feed-slide-in 0.3s ease-out;
-}
-.feed-entry.threat-banner .feed-msg {
-  color: var(--red);
-  font-weight: 700;
-  letter-spacing: 1px;
-}
-
-.feed-entry.faded { opacity: 0.3; }
-
-@keyframes feed-slide-in {
-  0%   { opacity: 0; transform: translateY(-8px); }
-  100% { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes threat-flash-feed {
-  0%   { background: rgba(255,51,102,0.35); }
-  100% { background: rgba(255,51,102,0.12); }
-}
-
-/* ---- CLASSIFICATION PANEL (right) ---- */
-.class-panel .panel-body {
-  display: flex;
-  flex-direction: column;
-  padding: 16px;
-  gap: 14px;
-  overflow-y: auto;
-}
-
-/* Idle state */
-.idle-state {
+.sidebar-section:last-child {
+  border-bottom: none;
   flex: 1;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
+}
+
+.section-header {
+  display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 14px;
-  opacity: 0.6;
+  justify-content: space-between;
+  margin-bottom: 10px;
 }
 
-.idle-icon {
-  font-size: 48px;
-  color: var(--green);
-  text-shadow: 0 0 20px rgba(0,255,136,0.3);
-  line-height: 1;
+.section-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  letter-spacing: 0.5px;
 }
 
-.idle-label {
+.section-badge {
   font-family: var(--mono);
-  font-size: 12px;
-  letter-spacing: 3px;
-  color: var(--green);
+  font-size: 10px;
+  color: var(--text-dim);
 }
 
-/* Active target card */
-.target-card {
+/* ---- Radar (compact) ---- */
+.radar-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 4px 0;
+}
+
+#radarCanvas {
+  display: block;
+}
+
+/* ---- Threat Card ---- */
+.threat-card {
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: 4px;
-  padding: 18px;
+  padding: 12px;
+}
+
+.threat-card-idle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+.threat-card-idle .idle-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--primary);
+  opacity: 0.4;
+}
+
+.threat-card-active {
   display: none;
 }
+.threat-card-active.visible { display: block; }
 
-.target-card.active { display: block; }
-
-.target-icon-row {
+.threat-top {
   display: flex;
   align-items: center;
-  gap: 14px;
-  margin-bottom: 14px;
-}
-
-.target-icon {
-  font-size: 40px;
-  line-height: 1;
-  width: 56px;
-  height: 56px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: rgba(0,212,255,0.04);
-}
-
-.target-type {
-  font-family: var(--mono);
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: 3px;
-  color: var(--text);
-}
-
-.target-status-badge {
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 2px;
-  padding: 2px 8px;
-  border-radius: 2px;
-  margin-top: 4px;
-  display: inline-block;
-}
-
-.target-status-badge.tracking  { color: var(--red);   background: var(--red-dim);   border: 1px solid rgba(255,51,102,0.3); }
-.target-status-badge.detecting { color: var(--amber); background: var(--amber-dim); border: 1px solid rgba(255,170,0,0.3); }
-
-.target-threat-badge {
-  font-family: var(--mono);
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 3px;
-  padding: 6px 16px;
-  text-align: center;
-  border: 2px solid;
-  border-radius: 3px;
-  margin: 10px 0;
-}
-
-.target-threat-badge.low    { color: var(--green); border-color: var(--green); background: var(--green-dim); }
-.target-threat-badge.medium { color: var(--amber); border-color: var(--amber); background: var(--amber-dim); }
-.target-threat-badge.high   { color: var(--red);   border-color: var(--red);   background: var(--red-dim); animation: threat-badge-pulse 0.7s ease-in-out infinite; }
-
-@keyframes threat-badge-pulse {
-  0%, 100% { box-shadow: 0 0 6px rgba(255,51,102,0.2); }
-  50%      { box-shadow: 0 0 22px rgba(255,51,102,0.5); text-shadow: 0 0 8px rgba(255,51,102,0.6); }
-}
-
-.target-data-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  margin: 10px 0;
-}
-
-.target-datum {
-  text-align: center;
-  padding: 10px 6px;
-  background: rgba(0,212,255,0.03);
-  border: 1px solid var(--border);
-  border-radius: 3px;
-}
-
-.target-datum-label {
-  font-family: var(--mono);
-  font-size: 9px;
-  letter-spacing: 3px;
-  color: var(--text-dim);
-  margin-bottom: 4px;
-}
-
-.target-datum-value {
-  font-family: var(--mono);
-  font-size: 28px;
-  font-weight: 700;
-  color: var(--text);
-  text-shadow: 0 0 8px rgba(0,212,255,0.15);
-  letter-spacing: 1px;
-}
-
-.target-datum-unit {
-  font-size: 14px;
-  font-weight: 400;
-  color: var(--text-dim);
-}
-
-/* Confidence bar in classification */
-.conf-section { margin: 6px 0; }
-
-.conf-label-row {
-  display: flex;
   justify-content: space-between;
-  align-items: baseline;
-  margin-bottom: 5px;
+  margin-bottom: 10px;
 }
 
-.conf-section .panel-title {
-  margin: 0;
-}
-
-.conf-pct {
-  font-family: var(--mono);
-  font-size: 18px;
-  font-weight: 700;
-}
-
-.conf-bar-track {
-  height: 8px;
-  background: #111827;
-  border: 1px solid var(--border);
-  border-radius: 2px;
-  overflow: hidden;
-}
-
-.conf-bar-fill {
-  height: 100%;
-  width: 0%;
-  border-radius: 1px;
-  transition: width 0.5s ease, background 0.5s ease;
-  background: var(--cyan);
-  box-shadow: 0 0 8px rgba(0,212,255,0.3);
-}
-
-/* Effector section */
-.effector-section {
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 14px;
-}
-
-.effector-section .panel-title {
-  margin-bottom: 12px;
-}
-
-.effector-row {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-bottom: 8px;
-}
-
-.effector-row:last-child { margin-bottom: 0; }
-
-.effector-label {
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 2px;
-  color: var(--text-dim);
-  width: 60px;
-  flex-shrink: 0;
-}
-
-.effector-value {
+.threat-type-label {
   font-family: var(--mono);
   font-size: 14px;
   font-weight: 600;
   color: var(--text);
 }
 
-/* Gimbal compass mini */
-.gimbal-compass {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
+.threat-level-tag {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 3px;
+  border: 1px solid;
+}
+.threat-level-tag.low    { color: var(--primary); border-color: rgba(0,180,216,0.3); background: var(--primary-soft); }
+.threat-level-tag.medium { color: var(--warning); border-color: rgba(232,167,53,0.3); background: var(--warning-soft); }
+.threat-level-tag.high   { color: var(--danger);  border-color: rgba(220,61,85,0.4);  background: var(--danger-soft); }
+
+.threat-data {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.threat-datum {
+  background: var(--bg);
   border: 1px solid var(--border);
-  position: relative;
-  background: #0a1020;
-  flex-shrink: 0;
+  border-radius: 3px;
+  padding: 8px;
+  text-align: center;
 }
 
-.gimbal-needle {
-  position: absolute;
-  width: 2px;
-  height: 14px;
-  background: var(--cyan);
-  left: 50%;
-  top: 4px;
-  transform-origin: 50% 100%;
-  transform: translateX(-50%) rotate(0deg);
-  border-radius: 1px;
-  box-shadow: 0 0 6px var(--cyan);
-  transition: transform 0.4s ease;
+.threat-datum-label {
+  font-size: 9px;
+  font-weight: 500;
+  color: var(--text-dim);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-bottom: 3px;
 }
 
-.gimbal-center {
-  position: absolute;
-  width: 4px; height: 4px;
-  border-radius: 50%;
-  background: var(--cyan);
-  top: 50%; left: 50%;
-  transform: translate(-50%, -50%);
+.threat-datum-value {
+  font-family: var(--mono);
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--text);
 }
 
-/* Laser indicator */
-.laser-indicator {
+.threat-datum-unit {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+/* Confidence bar */
+.conf-row {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.laser-dot {
-  width: 10px; height: 10px;
-  border-radius: 50%;
-  background: #1a2030;
+.conf-label {
+  font-size: 10px;
+  color: var(--text-dim);
+  flex-shrink: 0;
+  width: 70px;
+}
+
+.conf-track {
+  flex: 1;
+  height: 4px;
+  background: var(--bg);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.conf-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--primary);
+  border-radius: 2px;
+  transition: width 0.5s ease;
+}
+
+.conf-pct {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  width: 35px;
+  text-align: right;
+}
+
+/* ---- Sensor & Effector Rows ---- */
+.sensor-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.sensor-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  background: var(--bg-card);
   border: 1px solid var(--border);
+  border-radius: 3px;
+}
+
+.sensor-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
   transition: all 0.3s;
 }
 
-.laser-dot.active {
-  background: var(--red);
-  border-color: var(--red);
-  box-shadow: 0 0 12px var(--red), 0 0 24px rgba(255,51,102,0.3);
-  animation: laser-pulse 0.4s ease-in-out infinite;
+.sensor-item.active .sensor-dot {
+  background: var(--primary);
+  border-color: var(--primary);
+  box-shadow: 0 0 4px rgba(0, 180, 216, 0.4);
 }
 
-@keyframes laser-pulse {
-  0%, 100% { box-shadow: 0 0 8px var(--red); }
-  50%      { box-shadow: 0 0 20px var(--red), 0 0 32px rgba(255,51,102,0.3); }
-}
-
-.laser-status {
-  font-family: var(--mono);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 2px;
-}
-
-.laser-status.on  { color: var(--red); }
-.laser-status.off { color: var(--text-muted); }
-
-/* ---- THREAT LOG (bottom bar) ---- */
-.log-panel {
-  grid-column: 1 / -1;
-  border-top: 1px solid var(--border);
-  max-height: 180px;
-  display: flex;
-  flex-direction: column;
-  background: var(--bg-panel);
-}
-
-.log-panel .panel-header {
-  padding: 6px 16px;
-  border-bottom: 1px solid var(--border);
-}
-
-.log-count {
+.sensor-name {
   font-family: var(--mono);
   font-size: 10px;
-  color: var(--text-muted);
-  letter-spacing: 1px;
-}
-
-.log-table-wrap {
-  overflow-y: auto;
-  flex: 1;
-}
-
-table.log-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-family: var(--mono);
-  font-size: 11px;
-}
-
-table.log-table th {
-  position: sticky;
-  top: 0;
-  background: var(--bg);
-  color: var(--text-muted);
-  text-align: left;
-  padding: 4px 12px;
-  font-weight: 400;
-  letter-spacing: 2px;
-  font-size: 9px;
-  border-bottom: 1px solid var(--border);
-  text-transform: uppercase;
-}
-
-table.log-table td {
-  padding: 4px 12px;
-  border-bottom: 1px solid rgba(26,42,58,0.4);
+  font-weight: 600;
   color: var(--text-dim);
 }
 
-table.log-table tr.high td   { color: var(--red); }
-table.log-table tr.medium td { color: var(--amber); }
-table.log-table tr.low td    { color: var(--green); }
-
-table.log-table tr:first-child td {
-  animation: log-row-flash 0.8s ease-out;
+.sensor-item.active .sensor-name {
+  color: var(--text);
 }
 
-@keyframes log-row-flash {
-  0%   { background: rgba(0,212,255,0.1); }
-  100% { background: transparent; }
-}
-
-/* ---- SENSOR ARRAY STATUS (bottom strip) ---- */
-.sensor-strip {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  gap: 0;
-  padding: 0 16px;
-  height: 38px;
-  border-top: 1px solid var(--border);
-  background: rgba(0,212,255,0.015);
-  flex-shrink: 0;
-}
-
-.sensor-strip-title {
+.sensor-val {
   font-family: var(--mono);
   font-size: 9px;
-  letter-spacing: 2px;
-  color: var(--text-muted);
-  margin-right: 18px;
+  color: var(--text-dim);
+  margin-left: auto;
+}
+
+/* Effector rows */
+.effector-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+}
+
+.effector-label {
+  font-size: 11px;
+  color: var(--text-dim);
+  width: 50px;
   flex-shrink: 0;
 }
 
-.sensor-chip {
+.effector-val {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.gimbal-mini {
+  width: 24px; height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  position: relative;
+  background: var(--bg);
+  flex-shrink: 0;
+}
+
+.gimbal-needle {
+  position: absolute;
+  width: 2px; height: 9px;
+  background: var(--primary);
+  left: 50%; top: 3px;
+  transform-origin: 50% 100%;
+  transform: translateX(-50%) rotate(0deg);
+  border-radius: 1px;
+  transition: transform 0.4s ease;
+}
+
+.gimbal-dot {
+  position: absolute;
+  width: 2px; height: 2px;
+  border-radius: 50%;
+  background: var(--primary);
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.laser-indicator {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 0 16px;
+}
+
+.laser-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  transition: all 0.3s;
+}
+.laser-dot.active {
+  background: var(--danger);
+  border-color: var(--danger);
+  box-shadow: 0 0 6px rgba(220, 61, 85, 0.5);
+}
+
+.laser-text {
   font-family: var(--mono);
   font-size: 11px;
+  font-weight: 500;
+}
+.laser-text.on  { color: var(--danger); }
+.laser-text.off { color: var(--text-dim); }
+
+/* ---- Detection Feed ---- */
+.feed-wrap {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.feed-entry {
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 1.8;
+  padding: 1px 0;
+  border-left: 2px solid transparent;
+  padding-left: 8px;
+  color: var(--text-secondary);
+}
+
+.feed-time {
   color: var(--text-dim);
-  border-right: 1px solid var(--border);
-  height: 100%;
+  margin-right: 4px;
 }
 
-.sensor-chip:last-child { border-right: none; }
-
-.sensor-dot {
-  width: 8px; height: 8px;
-  border-radius: 50%;
-  background: #1a2030;
-  border: 1px solid #2a3a4a;
-  transition: all 0.3s;
-  flex-shrink: 0;
-}
-
-.sensor-dot.active {
-  background: var(--green);
-  border-color: var(--green);
-  box-shadow: 0 0 6px var(--green);
-}
-
-.sensor-chip-label {
+.feed-tag {
   font-weight: 600;
+  margin-right: 4px;
+  color: var(--text-secondary);
+}
+
+.feed-msg {
+  color: var(--text-dim);
+}
+
+/* Feed entry types */
+.feed-entry.rf       { border-left-color: var(--primary); }
+.feed-entry.rf .feed-tag { color: var(--primary); }
+
+.feed-entry.pir      { border-left-color: rgba(0, 180, 216, 0.5); }
+.feed-entry.pir .feed-tag { color: rgba(0, 180, 216, 0.7); }
+
+.feed-entry.visual   { border-left-color: rgba(0, 180, 216, 0.7); }
+.feed-entry.visual .feed-tag { color: var(--primary); }
+
+.feed-entry.distance { border-left-color: rgba(0, 180, 216, 0.4); }
+.feed-entry.distance .feed-tag { color: rgba(0, 180, 216, 0.6); }
+
+.feed-entry.alert-high {
+  border-left-color: var(--danger);
+  background: var(--danger-soft);
+}
+.feed-entry.alert-high .feed-tag { color: var(--danger); }
+.feed-entry.alert-high .feed-msg { color: var(--danger); }
+
+.feed-entry.alert-medium {
+  border-left-color: var(--warning);
+  background: var(--warning-soft);
+}
+.feed-entry.alert-medium .feed-tag { color: var(--warning); }
+.feed-entry.alert-medium .feed-msg { color: var(--warning); }
+
+.feed-entry.sys {
+  border-left-color: var(--border);
+}
+
+.feed-entry.faded { opacity: 0.3; }
+
+/* ---- Map (hero area) ---- */
+.map-area {
+  position: relative;
+  overflow: hidden;
+}
+
+#mapContainer {
+  width: 100%;
+  height: 100%;
+  background: var(--bg);
+}
+
+/* Leaflet dark overrides */
+.leaflet-container { background: var(--bg) !important; }
+.leaflet-control-zoom a {
+  background: var(--bg-panel) !important;
+  color: var(--text-secondary) !important;
+  border-color: var(--border) !important;
+  font-size: 14px !important;
+  width: 28px !important;
+  height: 28px !important;
+  line-height: 28px !important;
+}
+.leaflet-control-zoom a:hover {
+  background: var(--bg-card) !important;
+  color: var(--text) !important;
+}
+.leaflet-control-attribution {
+  background: rgba(18, 22, 30, 0.85) !important;
+  color: var(--text-dim) !important;
+  font-size: 9px !important;
+}
+.leaflet-control-attribution a {
+  color: var(--text-dim) !important;
+}
+
+/* Site marker */
+.site-marker {
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  background: rgba(0, 180, 216, 0.25);
+  border: 2px solid var(--primary);
+  animation: site-pulse 3s ease-in-out infinite;
+}
+
+@keyframes site-pulse {
+  0%, 100% { transform: scale(1); opacity: 0.9; }
+  50% { transform: scale(1.2); opacity: 1; }
+}
+
+.site-label-div {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--primary);
+  white-space: nowrap;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
   letter-spacing: 1px;
 }
 
-.sensor-chip-value {
-  color: var(--text-muted);
+/* Threat markers on map */
+.map-threat {
+  width: 12px; height: 12px;
+  border-radius: 50%;
+  background: rgba(220, 61, 85, 0.4);
+  border: 2px solid var(--danger);
+}
+.map-threat.medium {
+  background: rgba(232, 167, 53, 0.3);
+  border-color: var(--warning);
+}
+
+/* Map overlay info (bottom-left on map) */
+.map-overlay {
+  position: absolute;
+  bottom: 28px;
+  left: 10px;
+  z-index: 1000;
+  font-family: var(--mono);
   font-size: 10px;
+  color: var(--text-dim);
+  background: rgba(18, 22, 30, 0.85);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 6px 10px;
+  line-height: 1.6;
+  pointer-events: none;
 }
 
-/* ---- Responsive ---- */
-@media (max-width: 1100px) {
-  .main-grid {
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: 1fr auto auto auto;
-  }
-  .class-panel {
-    grid-column: 1 / -1;
-    max-height: 220px;
-  }
-  .class-panel .panel-body {
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: 12px;
-  }
+.map-overlay-val {
+  color: var(--text-secondary);
 }
 
-@media (max-width: 750px) {
-  .main-grid {
-    grid-template-columns: 1fr;
-    grid-template-rows: 50vw 1fr auto auto auto;
-  }
-  .panel { border-right: none; border-bottom: 1px solid var(--border); }
-  .feed-panel { max-height: 200px; }
-  .class-panel { max-height: 280px; }
-  .sensor-strip { flex-wrap: wrap; height: auto; padding: 6px 12px; gap: 4px; }
-  .sensor-chip { padding: 4px 10px; border-right: none; }
-  .target-datum-value { font-size: 22px; }
-}
-
-/* ---- Scrollbar styling ---- */
-::-webkit-scrollbar { width: 4px; }
+/* ---- Scrollbar ---- */
+::-webkit-scrollbar { width: 3px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
-::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+/* ---- Responsive ---- */
+@media (max-width: 800px) {
+  .main-layout {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr auto;
+  }
+  .sidebar {
+    order: 2;
+    max-height: 280px;
+    border-right: none;
+    border-top: 1px solid var(--border);
+  }
+  .map-area { order: 1; }
+}
 </style>
 </head>
 <body>
@@ -747,7 +644,7 @@ table.log-table tr:first-child td {
 <div class="topbar">
   <div class="topbar-left">
     <div class="logo">SILVER DOME</div>
-    <div class="topbar-tag" id="siteId">FOB-ALPHA</div>
+    <div class="site-tag" id="siteTag">SHACK15-SF</div>
     <div class="conn-indicator">
       <div class="conn-dot" id="connDot"></div>
       <span id="connLabel">DISCONNECTED</span>
@@ -760,151 +657,136 @@ table.log-table tr:first-child td {
 </div>
 
 <!-- ============================================================
-     MAIN 3-COLUMN GRID
+     MAIN: SIDEBAR + MAP
      ============================================================ -->
-<div class="main-grid">
+<div class="main-layout">
 
-  <!-- ---- LEFT: RADAR ---- -->
-  <div class="panel radar-panel">
-    <div class="panel-header">
-      <span class="panel-title">Radar View</span>
-      <span class="panel-title" style="color:var(--text-muted);" id="radarMode">SCANNING</span>
-    </div>
-    <div class="panel-body">
-      <canvas id="radarCanvas" width="500" height="500"></canvas>
-    </div>
-  </div>
+  <!-- LEFT SIDEBAR -->
+  <div class="sidebar">
 
-  <!-- ---- CENTER: DETECTION FEED ---- -->
-  <div class="panel feed-panel">
-    <div class="panel-header">
-      <span class="panel-title">Detection Feed</span>
-      <span class="panel-title" style="color:var(--text-muted);" id="feedCount">0 EVENTS</span>
-    </div>
-    <div class="panel-body">
-      <div class="feed-list" id="feedList"></div>
-    </div>
-  </div>
-
-  <!-- ---- RIGHT: CLASSIFICATION ---- -->
-  <div class="panel class-panel">
-    <div class="panel-header">
-      <span class="panel-title">Classification</span>
-    </div>
-    <div class="panel-body">
-
-      <!-- Idle state -->
-      <div class="idle-state" id="idleState">
-        <div class="idle-icon">&#x2714;</div>
-        <div class="idle-label">NO ACTIVE THREATS</div>
+    <!-- Radar Scope (compact) -->
+    <div class="sidebar-section">
+      <div class="section-header">
+        <span class="section-title">Radar Scope</span>
+        <span class="section-badge" id="radarMode">Scanning</span>
       </div>
+      <div class="radar-wrap">
+        <canvas id="radarCanvas" width="260" height="260"></canvas>
+      </div>
+    </div>
 
-      <!-- Active target card (hidden when idle) -->
-      <div class="target-card" id="targetCard">
-        <div class="target-icon-row">
-          <div class="target-icon" id="targetIcon">&#x2708;</div>
-          <div>
-            <div class="target-type" id="targetType">UAV</div>
-            <div class="target-status-badge tracking" id="targetStatusBadge">TRACKING</div>
-          </div>
+    <!-- Threat Classification -->
+    <div class="sidebar-section">
+      <div class="section-header">
+        <span class="section-title">Threat Classification</span>
+      </div>
+      <div class="threat-card">
+        <!-- Idle -->
+        <div class="threat-card-idle" id="threatIdle">
+          <div class="idle-dot"></div>
+          <span>No active threats</span>
         </div>
-
-        <div class="target-threat-badge high" id="targetThreatBadge">HIGH</div>
-
-        <div class="target-data-grid">
-          <div class="target-datum">
-            <div class="target-datum-label">BEARING</div>
-            <div class="target-datum-value" id="targetBearing">---<span class="target-datum-unit">&deg;</span></div>
+        <!-- Active (hidden by default) -->
+        <div class="threat-card-active" id="threatActive">
+          <div class="threat-top">
+            <span class="threat-type-label" id="threatTypeLabel">UAV</span>
+            <span class="threat-level-tag high" id="threatLevelTag">HIGH</span>
           </div>
-          <div class="target-datum">
-            <div class="target-datum-label">RANGE</div>
-            <div class="target-datum-value" id="targetRange">---<span class="target-datum-unit">m</span></div>
+          <div class="threat-data">
+            <div class="threat-datum">
+              <div class="threat-datum-label">Bearing</div>
+              <div class="threat-datum-value" id="threatBearing">---<span class="threat-datum-unit">&deg;</span></div>
+            </div>
+            <div class="threat-datum">
+              <div class="threat-datum-label">Range</div>
+              <div class="threat-datum-value" id="threatRange">---<span class="threat-datum-unit">m</span></div>
+            </div>
           </div>
-        </div>
-
-        <div class="conf-section">
-          <div class="conf-label-row">
-            <span class="panel-title">Confidence</span>
+          <div class="conf-row">
+            <span class="conf-label">Confidence</span>
+            <div class="conf-track"><div class="conf-fill" id="confFill"></div></div>
             <span class="conf-pct" id="confPct">0%</span>
           </div>
-          <div class="conf-bar-track">
-            <div class="conf-bar-fill" id="confFill"></div>
-          </div>
         </div>
       </div>
+    </div>
 
-      <!-- Effectors (always visible) -->
-      <div class="effector-section" id="effectorSection">
-        <div class="panel-title" style="margin-bottom:12px;">Effectors</div>
-        <div class="effector-row">
-          <div class="effector-label">GIMBAL</div>
-          <div class="gimbal-compass">
-            <div class="gimbal-needle" id="gimbalNeedle"></div>
-            <div class="gimbal-center"></div>
-          </div>
-          <div class="effector-value" id="gimbalValue">000&deg;</div>
+    <!-- Sensors & Effectors -->
+    <div class="sidebar-section">
+      <div class="section-header">
+        <span class="section-title">Sensors</span>
+      </div>
+      <div class="sensor-grid">
+        <div class="sensor-item" id="sensorRf">
+          <div class="sensor-dot"></div>
+          <span class="sensor-name">RF</span>
+          <span class="sensor-val">2.4GHz</span>
+        </div>
+        <div class="sensor-item" id="sensorPir">
+          <div class="sensor-dot"></div>
+          <span class="sensor-name">PIR</span>
+          <span class="sensor-val">Motion</span>
+        </div>
+        <div class="sensor-item" id="sensorCam">
+          <div class="sensor-dot"></div>
+          <span class="sensor-name">CAM</span>
+          <span class="sensor-val">YOLOv8</span>
+        </div>
+        <div class="sensor-item" id="sensorDist">
+          <div class="sensor-dot"></div>
+          <span class="sensor-name">DIST</span>
+          <span class="sensor-val" id="sensorDistVal">---</span>
+        </div>
+      </div>
+      <div style="margin-top: 10px;">
+        <div class="section-header">
+          <span class="section-title">Effectors</span>
         </div>
         <div class="effector-row">
-          <div class="effector-label">LASER</div>
+          <span class="effector-label">Gimbal</span>
+          <div class="gimbal-mini">
+            <div class="gimbal-needle" id="gimbalNeedle"></div>
+            <div class="gimbal-dot"></div>
+          </div>
+          <span class="effector-val" id="gimbalValue">000&deg;</span>
+        </div>
+        <div class="effector-row">
+          <span class="effector-label">Laser</span>
           <div class="laser-indicator">
             <div class="laser-dot" id="laserDot"></div>
-            <span class="laser-status off" id="laserLabel">OFF</span>
+            <span class="laser-text off" id="laserLabel">OFF</span>
           </div>
         </div>
       </div>
     </div>
+
+    <!-- Detection Feed -->
+    <div class="sidebar-section">
+      <div class="section-header">
+        <span class="section-title">Detection Feed</span>
+        <span class="section-badge" id="feedCount">0</span>
+      </div>
+      <div class="feed-wrap" id="feedWrap">
+        <div id="feedList"></div>
+      </div>
+    </div>
+
   </div>
 
-  <!-- ---- BOTTOM: THREAT LOG ---- -->
-  <div class="log-panel">
-    <div class="panel-header">
-      <span class="panel-title">Threat Log</span>
-      <span class="log-count" id="logCount">0 ENTRIES</span>
-    </div>
-    <div class="log-table-wrap" id="logWrap">
-      <table class="log-table">
-        <thead>
-          <tr>
-            <th>Time</th>
-            <th>Level</th>
-            <th>Conf</th>
-            <th>Bearing</th>
-            <th>Range</th>
-            <th>Sensors</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody id="logBody"></tbody>
-      </table>
+  <!-- MAP (hero) -->
+  <div class="map-area">
+    <div id="mapContainer"></div>
+    <div class="map-overlay" id="mapOverlay">
+      37.7955&deg;N, 122.3937&deg;W &nbsp; <span class="map-overlay-val" id="mapOverlayStatus">ALL CLEAR</span>
     </div>
   </div>
 
-  <!-- ---- BOTTOM: SENSOR ARRAY STATUS ---- -->
-  <div class="sensor-strip">
-    <span class="sensor-strip-title">SENSOR ARRAY</span>
-    <div class="sensor-chip">
-      <div class="sensor-dot" id="sRf"></div>
-      <span class="sensor-chip-label">RF</span>
-      <span class="sensor-chip-value" id="sRfVal">2.4GHz</span>
-    </div>
-    <div class="sensor-chip">
-      <div class="sensor-dot" id="sPir"></div>
-      <span class="sensor-chip-label">PIR</span>
-      <span class="sensor-chip-value" id="sPirVal">Motion</span>
-    </div>
-    <div class="sensor-chip">
-      <div class="sensor-dot" id="sCam"></div>
-      <span class="sensor-chip-label">CAM</span>
-      <span class="sensor-chip-value" id="sCamVal">YOLOv8</span>
-    </div>
-    <div class="sensor-chip">
-      <div class="sensor-dot" id="sDist"></div>
-      <span class="sensor-chip-label">DIST</span>
-      <span class="sensor-chip-value" id="sDistVal">---</span>
-    </div>
-  </div>
+</div>
 
-</div><!-- /main-grid -->
+<!-- ============================================================
+     LEAFLET JS
+     ============================================================ -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
 <!-- ============================================================
      JAVASCRIPT
@@ -916,28 +798,26 @@ table.log-table tr:first-child td {
   /* ================================================================
      CONSTANTS
      ================================================================ */
-  var MAX_FEED    = 50;
-  var MAX_LOG     = 50;
-  var MAX_RANGE   = 5;      // meters for outer ring
-  var SWEEP_SPEED = 30;     // degrees per second idle
+  var MAX_FEED    = 40;
+  var MAX_RANGE   = 5;
+  var SWEEP_SPEED = 30;
+  var SITE_LAT    = 37.7955;
+  var SITE_LNG    = -122.3937;
+  var MAP_SCALE   = 200;
 
-  // Radar colors
-  var BG_DARK     = "#060c18";
-  var GRID_DIM    = "#0e1c32";
-  var GRID_LINE   = "#152540";
-  var CYAN        = "#00d4ff";
-  var CYAN_DIM    = "rgba(0,212,255,0.15)";
-  var GREEN       = "#00ff88";
-  var AMBER       = "#ffaa00";
-  var RED         = "#ff3366";
-  var TEXT_DIM    = "#3a5068";
+  var COL_BG       = "#12161e";
+  var COL_GRID     = "#1e2430";
+  var COL_RING     = "rgba(0, 180, 216, 0.12)";
+  var COL_PRIMARY  = "#00b4d8";
+  var COL_DIM      = "#555f73";
+  var COL_WARNING  = "#e8a735";
+  var COL_DANGER   = "#dc3d55";
 
   /* ================================================================
      DOM REFS
      ================================================================ */
   var canvas       = document.getElementById("radarCanvas");
   var ctx          = canvas.getContext("2d");
-  var siteIdEl     = document.getElementById("siteId");
   var connDot      = document.getElementById("connDot");
   var connLabel    = document.getElementById("connLabel");
   var statusBadge  = document.getElementById("statusBadge");
@@ -945,27 +825,28 @@ table.log-table tr:first-child td {
   var radarMode    = document.getElementById("radarMode");
   var feedList     = document.getElementById("feedList");
   var feedCountEl  = document.getElementById("feedCount");
-  var idleState    = document.getElementById("idleState");
-  var targetCard   = document.getElementById("targetCard");
-  var targetIcon   = document.getElementById("targetIcon");
-  var targetType   = document.getElementById("targetType");
-  var targetStatusBadge = document.getElementById("targetStatusBadge");
-  var targetThreatBadge = document.getElementById("targetThreatBadge");
-  var targetBearing= document.getElementById("targetBearing");
-  var targetRange  = document.getElementById("targetRange");
+  var threatIdle   = document.getElementById("threatIdle");
+  var threatActive = document.getElementById("threatActive");
+  var threatTypeLabel  = document.getElementById("threatTypeLabel");
+  var threatLevelTag   = document.getElementById("threatLevelTag");
+  var threatBearing    = document.getElementById("threatBearing");
+  var threatRange      = document.getElementById("threatRange");
   var confPct      = document.getElementById("confPct");
   var confFill     = document.getElementById("confFill");
   var gimbalNeedle = document.getElementById("gimbalNeedle");
   var gimbalValue  = document.getElementById("gimbalValue");
   var laserDot     = document.getElementById("laserDot");
   var laserLabel   = document.getElementById("laserLabel");
-  var logBody      = document.getElementById("logBody");
-  var logCountEl   = document.getElementById("logCount");
-  var sRf          = document.getElementById("sRf");
-  var sPir         = document.getElementById("sPir");
-  var sCam         = document.getElementById("sCam");
-  var sDist        = document.getElementById("sDist");
-  var sDistVal     = document.getElementById("sDistVal");
+  var siteTag      = document.getElementById("siteTag");
+  var sensorDistVal = document.getElementById("sensorDistVal");
+  var mapOverlayStatus = document.getElementById("mapOverlayStatus");
+
+  var sensorEls = {
+    rf:       document.getElementById("sensorRf"),
+    pir:      document.getElementById("sensorPir"),
+    visual:   document.getElementById("sensorCam"),
+    distance: document.getElementById("sensorDist")
+  };
 
   /* ================================================================
      STATE
@@ -984,15 +865,16 @@ table.log-table tr:first-child td {
     radar_points: []
   };
 
-  var prevState = {};  // previous state snapshot for diff-based feed
-  var sweepAngle    = 0;
-  var lastFrameTime = 0;
-  var threatPulse   = 0;
-  var radarSize     = 500;
-  var connected     = false;
-  var feedEntries   = [];   // detection feed entries
-  var logEntries    = [];   // threat log entries
-  var seenThreatIds = {};
+  var prevState      = {};
+  var sweepAngle     = 0;
+  var lastFrameTime  = 0;
+  var threatPulse    = 0;
+  var connected      = false;
+  var feedEntries    = [];
+  var seenThreatIds  = {};
+  var map            = null;
+  var siteMarker     = null;
+  var threatMarkers  = [];
 
   /* ================================================================
      UTILITY
@@ -1003,101 +885,152 @@ table.log-table tr:first-child td {
 
   function nowTimeStr() {
     var d = new Date();
-    return pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds());
-  }
-
-  function formatTs(ts) {
-    try {
-      var d = new Date(ts);
-      if (isNaN(d.getTime())) return ts;
-      return pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds());
-    } catch (e) { return ts; }
-  }
-
-  function levelFromConf(c) {
-    if (c >= 0.85) return "HIGH";
-    if (c >= 0.60) return "MEDIUM";
-    return "LOW";
+    return pad2(d.getUTCHours()) + ":" + pad2(d.getUTCMinutes()) + ":" + pad2(d.getUTCSeconds());
   }
 
   function classifyTarget(sensors) {
-    // Simple heuristic classification from sensors
-    if (!sensors || !sensors.length) return { type: "UNKNOWN", icon: "\u2753" };
-    var hasVisual = sensors.indexOf("visual") >= 0;
-    var hasRf     = sensors.indexOf("rf") >= 0;
-    var hasPir    = sensors.indexOf("pir") >= 0;
-
-    if (hasVisual && hasRf)  return { type: "DRONE",      icon: "\u2708" };  // airplane symbol
-    if (hasVisual && hasPir) return { type: "PERSON",     icon: "\uD83E\uDDCD" };
-    if (hasRf && !hasVisual) return { type: "CELL PHONE", icon: "\uD83D\uDCF1" };
-    if (hasVisual)           return { type: "UAV",        icon: "\u2708" };
-    if (hasPir)              return { type: "MOTION",     icon: "\u26A0" };
-    return { type: "UNKNOWN", icon: "\u2753" };
+    if (!sensors || !sensors.length) return { type: "Unknown", icon: "" };
+    var hasV = sensors.indexOf("visual") >= 0;
+    var hasR = sensors.indexOf("rf") >= 0;
+    var hasP = sensors.indexOf("pir") >= 0;
+    if (hasV && hasR) return { type: "Drone" };
+    if (hasV && hasP) return { type: "Person" };
+    if (hasR && !hasV) return { type: "RF Device" };
+    if (hasV) return { type: "UAV" };
+    if (hasP) return { type: "Motion" };
+    return { type: "Unknown" };
   }
 
   /* ================================================================
-     RESIZE RADAR
+     LEAFLET MAP
      ================================================================ */
-  function resizeRadar() {
-    var panel = canvas.parentElement;
-    var s = Math.min(panel.clientWidth - 24, panel.clientHeight - 24, 600);
-    s = Math.max(s, 180);
-    // Keep even for crisp rendering
-    s = Math.floor(s / 2) * 2;
-    radarSize = s;
-    canvas.width = s;
-    canvas.height = s;
+  function initMap() {
+    if (typeof L === "undefined") {
+      setTimeout(initMap, 200);
+      return;
+    }
+
+    map = L.map("mapContainer", {
+      center: [SITE_LAT, SITE_LNG],
+      zoom: 16,
+      zoomControl: true,
+      attributionControl: true
+    });
+
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>',
+      subdomains: "abcd",
+      maxZoom: 20
+    }).addTo(map);
+
+    // Site marker
+    siteMarker = L.marker([SITE_LAT, SITE_LNG], {
+      icon: L.divIcon({
+        className: "",
+        html: '<div class="site-marker"></div>',
+        iconSize: [18, 18],
+        iconAnchor: [9, 9]
+      })
+    }).addTo(map);
+
+    // Site label
+    L.marker([SITE_LAT, SITE_LNG], {
+      icon: L.divIcon({
+        className: "site-label-div",
+        html: "SHACK15",
+        iconSize: [55, 14],
+        iconAnchor: [-6, 6]
+      })
+    }).addTo(map);
+
+    setTimeout(function() { map.invalidateSize(); }, 100);
+    setTimeout(function() { map.invalidateSize(); }, 500);
   }
-  window.addEventListener("resize", resizeRadar);
+
+  function updateMapThreats() {
+    if (!map) return;
+
+    for (var i = 0; i < threatMarkers.length; i++) {
+      map.removeLayer(threatMarkers[i]);
+    }
+    threatMarkers = [];
+
+    if (!state.threats || !state.threats.length) return;
+
+    for (var t = 0; t < state.threats.length; t++) {
+      var threat = state.threats[t];
+      var bearing = threat.bearing || 0;
+      var range   = threat.range || 2;
+      var level   = (threat.level || "HIGH").toUpperCase();
+
+      var bearingRad = bearing * Math.PI / 180;
+      var scaledRange = range * MAP_SCALE;
+      var dLat = (scaledRange / 111320) * Math.cos(bearingRad);
+      var dLng = (scaledRange / (111320 * Math.cos(SITE_LAT * Math.PI / 180))) * Math.sin(bearingRad);
+
+      var markerClass = "map-threat";
+      if (level === "MEDIUM") markerClass += " medium";
+
+      var marker = L.marker([SITE_LAT + dLat, SITE_LNG + dLng], {
+        icon: L.divIcon({
+          className: "",
+          html: '<div class="' + markerClass + '"></div>',
+          iconSize: [12, 12],
+          iconAnchor: [6, 6]
+        })
+      }).addTo(map);
+      threatMarkers.push(marker);
+    }
+  }
 
   /* ================================================================
-     DRAW RADAR
+     DRAW RADAR (compact 260px)
      ================================================================ */
   function drawRadar() {
     var w = canvas.width, h = canvas.height;
     var cx = w / 2, cy = h / 2;
-    var r = (Math.min(w, h) / 2) - 20;
+    var r = (Math.min(w, h) / 2) - 18;
+    if (r < 30) return;
 
     ctx.clearRect(0, 0, w, h);
-
-    // Background
-    ctx.fillStyle = BG_DARK;
+    ctx.fillStyle = COL_BG;
     ctx.fillRect(0, 0, w, h);
 
-    // Clip to circle
+    // Clip
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy, r + 1, 0, Math.PI * 2);
     ctx.clip();
 
-    // Subtle grid lines (radial)
-    ctx.strokeStyle = GRID_DIM;
+    // Crosshair
+    ctx.strokeStyle = "rgba(0, 180, 216, 0.05)";
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(cx, cy - r); ctx.lineTo(cx, cy + r); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx - r, cy); ctx.lineTo(cx + r, cy); ctx.stroke();
+
+    // Radial grid
+    ctx.strokeStyle = COL_GRID;
     ctx.lineWidth = 0.5;
     for (var g = 0; g < 360; g += 30) {
       var gr = deg2rad(g);
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
+      ctx.beginPath(); ctx.moveTo(cx, cy);
       ctx.lineTo(cx + r * Math.cos(gr), cy + r * Math.sin(gr));
       ctx.stroke();
     }
 
     // Sweep trail
     var sweepRad = deg2rad(sweepAngle);
-    var trailArc = 40 * Math.PI / 180;
     try {
+      var trailArc = 40 * Math.PI / 180;
       var grad = ctx.createConicGradient(sweepRad - trailArc, cx, cy);
-      grad.addColorStop(0, "rgba(0,212,255,0)");
-      grad.addColorStop(0.6, "rgba(0,212,255,0.02)");
-      grad.addColorStop(1, "rgba(0,212,255,0.10)");
+      grad.addColorStop(0, "rgba(0, 180, 216, 0)");
+      grad.addColorStop(0.7, "rgba(0, 180, 216, 0.02)");
+      grad.addColorStop(1, "rgba(0, 180, 216, 0.08)");
       ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
+      ctx.beginPath(); ctx.moveTo(cx, cy);
       ctx.arc(cx, cy, r, sweepRad - trailArc, sweepRad);
-      ctx.closePath();
-      ctx.fill();
-    } catch (e) {
-      // createConicGradient not supported in older browsers - skip trail
-    }
+      ctx.closePath(); ctx.fill();
+    } catch (e) {}
 
     ctx.restore();
 
@@ -1107,88 +1040,53 @@ table.log-table tr:first-child td {
       var rr = (rings[i] / MAX_RANGE) * r;
       ctx.beginPath();
       ctx.arc(cx, cy, rr, 0, Math.PI * 2);
-      ctx.strokeStyle = GRID_LINE;
+      ctx.strokeStyle = COL_RING;
       ctx.lineWidth = 1;
       ctx.stroke();
-      // Label
-      ctx.fillStyle = TEXT_DIM;
-      ctx.font = "9px 'JetBrains Mono', monospace";
+      ctx.fillStyle = COL_DIM;
+      ctx.font = "8px 'JetBrains Mono', monospace";
       ctx.textAlign = "left";
-      ctx.fillText(rings[i] + "m", cx + 4, cy - rr + 11);
+      ctx.fillText(rings[i] + "m", cx + 3, cy - rr + 10);
     }
 
     // Outer ring
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.strokeStyle = "rgba(0,212,255,0.25)";
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "rgba(0, 180, 216, 0.2)";
+    ctx.lineWidth = 1;
     ctx.stroke();
 
-    // Compass labels
-    ctx.font = "bold 11px 'JetBrains Mono', monospace";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = CYAN;
-    ctx.fillText("N", cx, cy - r - 10);
-    ctx.fillText("S", cx, cy + r + 10);
-    ctx.fillText("E", cx + r + 12, cy);
-    ctx.fillText("W", cx - r - 12, cy);
+    // Compass
+    ctx.font = "bold 9px 'JetBrains Mono', monospace";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = COL_PRIMARY;
+    ctx.fillText("N", cx, cy - r - 8);
+    ctx.fillStyle = "rgba(0, 180, 216, 0.35)";
+    ctx.fillText("S", cx, cy + r + 8);
+    ctx.fillText("E", cx + r + 10, cy);
+    ctx.fillText("W", cx - r - 10, cy);
 
-    // Degree ticks
-    ctx.fillStyle = TEXT_DIM;
-    ctx.font = "8px 'JetBrains Mono', monospace";
-    for (var d = 0; d < 360; d += 30) {
-      var tr = deg2rad(d);
-      var tInner = r - 5;
-      ctx.beginPath();
-      ctx.moveTo(cx + tInner * Math.cos(tr), cy + tInner * Math.sin(tr));
-      ctx.lineTo(cx + r * Math.cos(tr), cy + r * Math.sin(tr));
-      ctx.strokeStyle = "rgba(0,212,255,0.2)";
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      if (d % 90 !== 0) {
-        var lx = cx + (r + 16) * Math.cos(tr);
-        var ly = cy + (r + 16) * Math.sin(tr);
-        ctx.fillText(d + "\u00B0", lx, ly);
-      }
-    }
-
-    // Minor ticks every 10 degrees
-    for (var d2 = 0; d2 < 360; d2 += 10) {
-      if (d2 % 30 === 0) continue;
-      var tr2 = deg2rad(d2);
-      ctx.beginPath();
-      ctx.moveTo(cx + (r - 3) * Math.cos(tr2), cy + (r - 3) * Math.sin(tr2));
-      ctx.lineTo(cx + r * Math.cos(tr2), cy + r * Math.sin(tr2));
-      ctx.strokeStyle = "rgba(0,212,255,0.08)";
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    }
-
-    // Center dot
+    // Center
     ctx.beginPath();
-    ctx.arc(cx, cy, 3, 0, Math.PI * 2);
-    ctx.fillStyle = CYAN;
+    ctx.arc(cx, cy, 2, 0, Math.PI * 2);
+    ctx.fillStyle = COL_PRIMARY;
     ctx.fill();
 
-    // ---- Radar scan points (dim cyan dots) ----
+    // Scan points
     if (state.radar_points && state.radar_points.length) {
       for (var p = 0; p < state.radar_points.length; p++) {
         var pt = state.radar_points[p];
-        if (pt.type === "threat") continue; // drawn separately
-        var ptRange = Math.min(pt.range || 0, MAX_RANGE);
-        var ptR = (ptRange / MAX_RANGE) * r;
+        if (pt.type === "threat") continue;
+        var ptR = (Math.min(pt.range || 0, MAX_RANGE) / MAX_RANGE) * r;
         var ptRad = deg2rad(pt.bearing || 0);
-        var px = cx + ptR * Math.cos(ptRad);
-        var py = cy + ptR * Math.sin(ptRad);
         ctx.beginPath();
-        ctx.arc(px, py, 2, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(0,212,255,0.25)";
+        ctx.arc(cx + ptR * Math.cos(ptRad), cy + ptR * Math.sin(ptRad), 1.5, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(0, 180, 216, 0.15)";
         ctx.fill();
       }
     }
 
-    // ---- Threat markers (red pulsing) ----
+    // Threat dots
     threatPulse += 0.07;
     if (state.threats && state.threats.length) {
       for (var t = 0; t < state.threats.length; t++) {
@@ -1198,82 +1096,54 @@ table.log-table tr:first-child td {
         var tRad = deg2rad(threat.bearing || 0);
         var tx = cx + tR * Math.cos(tRad);
         var ty = cy + tR * Math.sin(tRad);
-        var isActive = (t === 0);
+        var level = (threat.level || "HIGH").toUpperCase();
+        var dotCol = level === "MEDIUM" ? COL_WARNING : COL_DANGER;
 
-        // Pulse rings for active
-        if (isActive) {
-          var pulse = 0.4 + 0.6 * Math.abs(Math.sin(threatPulse));
-          // Outer glow
-          ctx.beginPath();
-          ctx.arc(tx, ty, 18, 0, Math.PI * 2);
-          ctx.fillStyle = "rgba(255,51,102," + (0.08 * pulse) + ")";
-          ctx.fill();
-          // Inner glow
-          ctx.beginPath();
-          ctx.arc(tx, ty, 10, 0, Math.PI * 2);
-          ctx.fillStyle = "rgba(255,51,102," + (0.2 * pulse) + ")";
-          ctx.fill();
-        }
-
-        // Dot
         ctx.beginPath();
-        ctx.arc(tx, ty, isActive ? 5 : 3, 0, Math.PI * 2);
-        ctx.fillStyle = RED;
+        ctx.arc(tx, ty, t === 0 ? 4 : 3, 0, Math.PI * 2);
+        ctx.fillStyle = dotCol;
         ctx.fill();
 
-        // Crosshair on active
-        if (isActive) {
-          ctx.strokeStyle = RED;
+        if (t === 0) {
+          ctx.strokeStyle = dotCol;
           ctx.lineWidth = 1;
-          ctx.beginPath(); ctx.moveTo(tx - 12, ty); ctx.lineTo(tx - 7, ty); ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(tx + 7, ty); ctx.lineTo(tx + 12, ty); ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(tx, ty - 12); ctx.lineTo(tx, ty - 7); ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(tx, ty + 7); ctx.lineTo(tx, ty + 12); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(tx - 8, ty); ctx.lineTo(tx - 5, ty); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(tx + 5, ty); ctx.lineTo(tx + 8, ty); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(tx, ty - 8); ctx.lineTo(tx, ty - 5); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(tx, ty + 5); ctx.lineTo(tx, ty + 8); ctx.stroke();
         }
       }
     }
 
-    // ---- Gimbal bearing line (bright cyan) ----
+    // Gimbal line
     if (state.status !== "ALL_CLEAR") {
       var gRad = deg2rad(state.gimbal_bearing || 0);
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
+      ctx.beginPath(); ctx.moveTo(cx, cy);
       ctx.lineTo(cx + r * Math.cos(gRad), cy + r * Math.sin(gRad));
-      ctx.strokeStyle = "rgba(0,212,255,0.6)";
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = "rgba(0, 180, 216, 0.35)";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 3]);
       ctx.stroke();
       ctx.setLineDash([]);
     }
 
-    // ---- Sweep line ----
-    ctx.beginPath();
-    ctx.moveTo(cx, cy);
+    // Sweep line
+    ctx.beginPath(); ctx.moveTo(cx, cy);
     ctx.lineTo(cx + r * Math.cos(sweepRad), cy + r * Math.sin(sweepRad));
-    ctx.strokeStyle = CYAN;
-    ctx.lineWidth = 1.5;
-    ctx.shadowColor = CYAN;
-    ctx.shadowBlur = 10;
+    ctx.strokeStyle = COL_PRIMARY;
+    ctx.lineWidth = 1;
+    ctx.shadowColor = COL_PRIMARY;
+    ctx.shadowBlur = 6;
     ctx.stroke();
     ctx.shadowBlur = 0;
   }
 
   /* ================================================================
-     DETECTION FEED - generate entries from state diffs
+     DETECTION FEED
      ================================================================ */
   function addFeedEntry(cls, tag, msg) {
-    var entry = {
-      cls: cls,
-      tag: tag,
-      msg: msg,
-      time: nowTimeStr(),
-      id: Date.now() + Math.random()
-    };
-    feedEntries.unshift(entry);
-
-    // Trim
+    feedEntries.unshift({ cls: cls, tag: tag, msg: msg, time: nowTimeStr() });
     if (feedEntries.length > MAX_FEED) feedEntries.length = MAX_FEED;
-
     renderFeed();
   }
 
@@ -1281,120 +1151,82 @@ table.log-table tr:first-child td {
     var html = "";
     for (var i = 0; i < feedEntries.length; i++) {
       var e = feedEntries[i];
-      var fadedClass = i > 40 ? " faded" : "";
-      html += '<div class="feed-entry ' + e.cls + fadedClass + '">'
-            + '<span class="feed-time">[' + e.time + ']</span>'
-            + '<span class="feed-tag">[' + e.tag + ']</span>'
+      var faded = i > 35 ? " faded" : "";
+      html += '<div class="feed-entry ' + e.cls + faded + '">'
+            + '<span class="feed-time">' + e.time + '</span>'
+            + '<span class="feed-tag">' + e.tag + '</span>'
             + '<span class="feed-msg">' + e.msg + '</span>'
             + '</div>';
     }
     feedList.innerHTML = html;
-    feedCountEl.textContent = feedEntries.length + " EVENTS";
+    feedCountEl.textContent = feedEntries.length;
   }
 
   function generateFeedFromState() {
     var prev = prevState;
     var cur  = state;
+    var prevS = prev.active_sensors || [];
+    var curS  = cur.active_sensors || [];
 
-    // Track sensor activation changes
-    var prevSensors = prev.active_sensors || [];
-    var curSensors  = cur.active_sensors || [];
-
-    for (var s = 0; s < curSensors.length; s++) {
-      var sensor = curSensors[s];
-      if (prevSensors.indexOf(sensor) < 0) {
-        // Newly activated sensor
-        switch (sensor) {
-          case "rf":
-            addFeedEntry("rf", "RF", "RF anomaly detected at 2.4GHz");
-            break;
-          case "pir":
-            addFeedEntry("pir", "PIR", "Motion detected - IR signature");
-            break;
-          case "visual":
-            addFeedEntry("visual", "VISUAL", "Visual target acquired - YOLOv8");
-            break;
-          case "distance":
-            var rng = cur.range_m != null ? cur.range_m.toFixed(1) + "m" : "measuring...";
-            addFeedEntry("distance", "DIST", "Range: " + rng);
-            break;
+    for (var s = 0; s < curS.length; s++) {
+      if (prevS.indexOf(curS[s]) < 0) {
+        switch (curS[s]) {
+          case "rf":       addFeedEntry("rf", "RF", "RF anomaly detected, 2.4GHz band"); break;
+          case "pir":      addFeedEntry("pir", "PIR", "Infrared motion signature"); break;
+          case "visual":   addFeedEntry("visual", "CAM", "Visual target acquired, YOLOv8"); break;
+          case "distance": addFeedEntry("distance", "DIST", "Range: " + (cur.range_m != null ? cur.range_m.toFixed(1) + "m" : "measuring")); break;
         }
       }
     }
 
-    // Track sensor deactivation
-    for (var s2 = 0; s2 < prevSensors.length; s2++) {
-      var sensor2 = prevSensors[s2];
-      if (curSensors.indexOf(sensor2) < 0) {
-        addFeedEntry(sensor2 === "visual" ? "visual" : sensor2, sensor2.toUpperCase(), "Signal lost");
+    for (var s2 = 0; s2 < prevS.length; s2++) {
+      if (curS.indexOf(prevS[s2]) < 0) {
+        addFeedEntry("sys", prevS[s2].toUpperCase(), "Signal lost");
       }
     }
 
-    // Range changes (significant)
     if (cur.range_m != null && (prev.range_m == null || Math.abs(cur.range_m - prev.range_m) > 0.3)) {
-      if (curSensors.indexOf("distance") >= 0) {
-        addFeedEntry("distance", "DIST", "Range update: " + cur.range_m.toFixed(1) + "m");
-      }
+      if (curS.indexOf("distance") >= 0) addFeedEntry("distance", "DIST", "Range: " + cur.range_m.toFixed(1) + "m");
     }
 
-    // Bearing changes (significant)
-    if (cur.bearing_deg != null && cur.confidence > 0.3) {
-      if (prev.bearing_deg == null || Math.abs(cur.bearing_deg - (prev.bearing_deg || 0)) > 5) {
-        addFeedEntry("rf", "TRK", "Bearing: " + pad3(Math.round(cur.bearing_deg)) + "\u00B0");
-      }
+    if (cur.bearing_deg != null && cur.confidence > 0.3 && (prev.bearing_deg == null || Math.abs(cur.bearing_deg - (prev.bearing_deg || 0)) > 5)) {
+      addFeedEntry("rf", "TRK", "Bearing: " + pad3(Math.round(cur.bearing_deg)) + "\u00B0");
     }
 
-    // Threat level changes
     if (cur.threat_level !== prev.threat_level) {
-      var levelCls = "fused-" + (cur.threat_level || "low").toLowerCase();
-      addFeedEntry(levelCls, "FUSED", "Threat level: " + (cur.threat_level || "LOW") + " " + (cur.confidence || 0).toFixed(2));
+      var lCls = cur.threat_level === "HIGH" ? "alert-high" : cur.threat_level === "MEDIUM" ? "alert-medium" : "sys";
+      addFeedEntry(lCls, "FUSED", "Threat level " + (cur.threat_level || "LOW") + " [" + (cur.confidence || 0).toFixed(2) + "]");
     }
 
-    // Status changes
     if (cur.status !== prev.status) {
-      if (cur.status === "TRACKING") {
-        addFeedEntry("threat-banner", "ALERT", "THREAT DETECTED - TRACKING ACTIVE");
-      } else if (cur.status === "DETECTING") {
-        addFeedEntry("fused-medium", "FUSED", "Detection in progress...");
-      } else if (cur.status === "ALL_CLEAR") {
-        addFeedEntry("fused-low", "CLEAR", "All clear - no threats");
-      }
+      if (cur.status === "TRACKING") addFeedEntry("alert-high", "ALERT", "THREAT DETECTED - TRACKING");
+      else if (cur.status === "DETECTING") addFeedEntry("alert-medium", "FUSED", "Detection in progress");
+      else if (cur.status === "ALL_CLEAR") addFeedEntry("sys", "CLEAR", "All clear");
     }
 
-    // New threats
     if (cur.threats && cur.threats.length) {
       for (var t = 0; t < cur.threats.length; t++) {
-        var threat = cur.threats[t];
-        if (threat.id && !seenThreatIds[threat.id]) {
-          seenThreatIds[threat.id] = true;
-          var lvl = (threat.level || levelFromConf(threat.confidence || 0)).toUpperCase();
-          if (lvl === "HIGH") {
-            addFeedEntry("threat-banner", "THREAT",
-              "HIGH CONFIDENCE TARGET - " + pad3(Math.round(threat.bearing || 0)) + "\u00B0 " +
-              (threat.range != null ? threat.range.toFixed(1) + "m" : ""));
+        var th = cur.threats[t];
+        if (th.id && !seenThreatIds[th.id]) {
+          seenThreatIds[th.id] = true;
+          if ((th.level || "HIGH").toUpperCase() === "HIGH") {
+            addFeedEntry("alert-high", "THREAT", "HIGH target BRG " + pad3(Math.round(th.bearing || 0)) + "\u00B0 " + (th.range != null ? th.range.toFixed(1) + "m" : ""));
           }
         }
       }
     }
 
-    // Laser state changes
     if (cur.laser_active !== prev.laser_active) {
-      if (cur.laser_active) {
-        addFeedEntry("fused-high", "LASER", "Laser designator ACTIVE");
-      } else {
-        addFeedEntry("fused-low", "LASER", "Laser designator off");
-      }
+      addFeedEntry(cur.laser_active ? "alert-high" : "sys", "LASER", cur.laser_active ? "Laser ACTIVE" : "Laser off");
     }
   }
 
   /* ================================================================
-     UPDATE UI PANELS
+     UPDATE UI
      ================================================================ */
   function updatePanels() {
-    // Site ID
-    siteIdEl.textContent = state.site_id || "FOB-ALPHA";
+    siteTag.textContent = (state.site_id || "FOB-ALPHA").replace(/_/g, "-");
 
-    // Status badge
     var st = (state.status || "ALL_CLEAR").replace(/_/g, " ");
     statusBadge.textContent = st;
     statusBadge.className = "status-badge";
@@ -1402,147 +1234,54 @@ table.log-table tr:first-child td {
     else if (state.status === "DETECTING") statusBadge.classList.add("detecting");
     else statusBadge.classList.add("all-clear");
 
-    // Radar mode label
-    if (state.status === "TRACKING") radarMode.textContent = "TRACKING";
-    else if (state.status === "DETECTING") radarMode.textContent = "DETECTING";
-    else radarMode.textContent = "SCANNING";
+    radarMode.textContent = state.status === "TRACKING" ? "Tracking" : state.status === "DETECTING" ? "Detecting" : "Scanning";
+    mapOverlayStatus.textContent = st;
 
-    // Classification panel: idle vs active
     var isActive = state.status !== "ALL_CLEAR" && state.confidence > 0.1;
-    idleState.style.display = isActive ? "none" : "flex";
-    targetCard.style.display = isActive ? "block" : "none";
+    threatIdle.style.display = isActive ? "none" : "flex";
+    threatActive.className = isActive ? "threat-card-active visible" : "threat-card-active";
 
     if (isActive) {
-      // Determine target type
-      var classification = classifyTarget(state.active_sensors);
-      targetIcon.textContent = classification.icon;
-      targetType.textContent = classification.type;
+      var cls = classifyTarget(state.active_sensors);
+      threatTypeLabel.textContent = cls.type;
 
-      // Status sub-badge
-      var stText = (state.status || "").replace(/_/g, " ");
-      targetStatusBadge.textContent = stText;
-      targetStatusBadge.className = "target-status-badge";
-      if (state.status === "TRACKING") targetStatusBadge.classList.add("tracking");
-      else targetStatusBadge.classList.add("detecting");
-
-      // Threat level badge
       var lvl = (state.threat_level || "LOW").toLowerCase();
-      targetThreatBadge.textContent = (state.threat_level || "LOW").toUpperCase();
-      targetThreatBadge.className = "target-threat-badge " + lvl;
+      threatLevelTag.textContent = (state.threat_level || "LOW").toUpperCase();
+      threatLevelTag.className = "threat-level-tag " + lvl;
 
-      // Bearing
-      if (state.bearing_deg != null) {
-        targetBearing.innerHTML = pad3(Math.round(state.bearing_deg)) + '<span class="target-datum-unit">\u00B0</span>';
-      } else {
-        targetBearing.innerHTML = '---<span class="target-datum-unit">\u00B0</span>';
-      }
+      threatBearing.innerHTML = state.bearing_deg != null ? pad3(Math.round(state.bearing_deg)) + '<span class="threat-datum-unit">\u00B0</span>' : '---<span class="threat-datum-unit">\u00B0</span>';
+      threatRange.innerHTML = state.range_m != null ? state.range_m.toFixed(1) + '<span class="threat-datum-unit">m</span>' : '---<span class="threat-datum-unit">m</span>';
 
-      // Range
-      if (state.range_m != null) {
-        targetRange.innerHTML = state.range_m.toFixed(1) + '<span class="target-datum-unit">m</span>';
-      } else {
-        targetRange.innerHTML = '---<span class="target-datum-unit">m</span>';
-      }
-
-      // Confidence
       var conf = state.confidence || 0;
       var pct = Math.round(conf * 100);
       confPct.textContent = pct + "%";
       confFill.style.width = pct + "%";
-      if (conf >= 0.85) {
-        confFill.style.background = RED;
-        confFill.style.boxShadow = "0 0 8px rgba(255,51,102,0.4)";
-        confPct.style.color = RED;
-      } else if (conf >= 0.60) {
-        confFill.style.background = AMBER;
-        confFill.style.boxShadow = "0 0 8px rgba(255,170,0,0.3)";
-        confPct.style.color = AMBER;
-      } else {
-        confFill.style.background = CYAN;
-        confFill.style.boxShadow = "0 0 8px rgba(0,212,255,0.3)";
-        confPct.style.color = CYAN;
-      }
+      confFill.style.background = conf >= 0.85 ? COL_DANGER : conf >= 0.6 ? COL_WARNING : COL_PRIMARY;
+      confPct.style.color = conf >= 0.85 ? COL_DANGER : conf >= 0.6 ? COL_WARNING : "var(--text-secondary)";
     }
 
-    // Gimbal
-    var gBearing = state.gimbal_bearing || 0;
-    gimbalNeedle.style.transform = "translateX(-50%) rotate(" + gBearing + "deg)";
-    gimbalValue.textContent = pad3(Math.round(gBearing)) + "\u00B0";
+    gimbalNeedle.style.transform = "translateX(-50%) rotate(" + (state.gimbal_bearing || 0) + "deg)";
+    gimbalValue.textContent = pad3(Math.round(state.gimbal_bearing || 0)) + "\u00B0";
 
-    // Laser
     if (state.laser_active) {
       laserDot.classList.add("active");
       laserLabel.textContent = "ACTIVE";
-      laserLabel.className = "laser-status on";
+      laserLabel.className = "laser-text on";
     } else {
       laserDot.classList.remove("active");
       laserLabel.textContent = "OFF";
-      laserLabel.className = "laser-status off";
+      laserLabel.className = "laser-text off";
     }
 
-    // Sensor strip
     var sensors = state.active_sensors || [];
-    toggleDot(sRf,   sensors.indexOf("rf") >= 0);
-    toggleDot(sPir,  sensors.indexOf("pir") >= 0);
-    toggleDot(sCam,  sensors.indexOf("visual") >= 0);
-    toggleDot(sDist, sensors.indexOf("distance") >= 0);
-
-    // Distance reading
-    if (state.range_m != null) {
-      sDistVal.textContent = state.range_m.toFixed(1) + "m";
-    } else {
-      sDistVal.textContent = "---";
-    }
-  }
-
-  function toggleDot(el, on) {
-    if (on) el.classList.add("active");
-    else    el.classList.remove("active");
-  }
-
-  /* ================================================================
-     THREAT LOG TABLE
-     ================================================================ */
-  function updateLog() {
-    if (!state.threats || !state.threats.length) return;
-
-    // Merge new threats
-    var ids = {};
-    for (var i = 0; i < logEntries.length; i++) ids[logEntries[i].id] = true;
-
-    for (var j = 0; j < state.threats.length; j++) {
-      var t = state.threats[j];
-      if (!t.id || ids[t.id]) continue;
-      logEntries.unshift(t);
-      ids[t.id] = true;
+    for (var key in sensorEls) {
+      if (sensors.indexOf(key) >= 0) sensorEls[key].classList.add("active");
+      else sensorEls[key].classList.remove("active");
     }
 
-    if (logEntries.length > MAX_LOG) logEntries.length = MAX_LOG;
+    sensorDistVal.textContent = state.range_m != null ? state.range_m.toFixed(1) + "m" : "---";
 
-    var html = "";
-    for (var k = 0; k < logEntries.length; k++) {
-      var e = logEntries[k];
-      var lvl = (e.level || levelFromConf(e.confidence || 0)).toLowerCase();
-      var ts  = e.timestamp ? formatTs(e.timestamp) : "--:--:--";
-      var sensorStr = (e.sensors || []).map(function(s) {
-        return s === "visual" ? "V" : s.toUpperCase();
-      }).join(",");
-      var rng = e.range != null ? e.range.toFixed(1) : "---";
-      var brg = e.bearing != null ? pad3(Math.round(e.bearing)) + "\u00B0" : "---";
-      var statusText = state.status ? state.status.replace(/_/g, " ") : "---";
-
-      html += '<tr class="' + lvl + '">';
-      html += '<td>' + ts + '</td>';
-      html += '<td>' + lvl.toUpperCase() + '</td>';
-      html += '<td>' + (e.confidence != null ? e.confidence.toFixed(2) : '---') + '</td>';
-      html += '<td>' + brg + '</td>';
-      html += '<td>' + rng + '</td>';
-      html += '<td>' + sensorStr + '</td>';
-      html += '<td>' + statusText + '</td>';
-      html += '</tr>';
-    }
-    logBody.innerHTML = html;
-    logCountEl.textContent = logEntries.length + " ENTRIES";
+    updateMapThreats();
   }
 
   /* ================================================================
@@ -1554,14 +1293,13 @@ table.log-table tr:first-child td {
   }
 
   /* ================================================================
-     SWEEP ANIMATION LOOP
+     ANIMATION
      ================================================================ */
   function animate(timestamp) {
     if (!lastFrameTime) lastFrameTime = timestamp;
     var dt = timestamp - lastFrameTime;
     lastFrameTime = timestamp;
 
-    // Sweep: continuous when idle, tracks gimbal when active
     if (state.status === "ALL_CLEAR") {
       sweepAngle = (sweepAngle + dt * (SWEEP_SPEED / 1000)) % 360;
     } else {
@@ -1579,24 +1317,18 @@ table.log-table tr:first-child td {
   }
 
   /* ================================================================
-     WEBSOCKET (Socket.IO)
+     SOCKET.IO
      ================================================================ */
   function connectSocket() {
     if (typeof io === "undefined") {
-      // Try loading from Flask-SocketIO first, fall back to CDN
       var script = document.createElement("script");
-      var params = new URLSearchParams(window.location.search);
-      var wsHost = params.get("ws") || window.location.host;
-
       script.src = "/socket.io/socket.io.js";
-      script.onload = function() { initSocket(wsHost); };
+      script.onload = function() { initSocket(); };
       script.onerror = function() {
-        // Fallback: cdnjs for Vercel deployment
         var cdn = document.createElement("script");
         cdn.src = "https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js";
-        cdn.onload = function() { initSocket(wsHost); };
+        cdn.onload = function() { initSocket(); };
         cdn.onerror = function() {
-          console.error("[SILVER DOME] Cannot load socket.io client");
           connLabel.textContent = "NO SOCKET.IO";
           setTimeout(connectSocket, 5000);
         };
@@ -1604,24 +1336,18 @@ table.log-table tr:first-child td {
       };
       document.head.appendChild(script);
     } else {
-      initSocket(window.location.host);
+      initSocket();
     }
   }
 
-  function initSocket(host) {
+  function initSocket() {
     var params = new URLSearchParams(window.location.search);
-    var wsHost = params.get("ws");
-    var opts = {
-      transports: ["websocket", "polling"],
-      reconnection: true,
-      reconnectionDelay: 1000,
-      reconnectionDelayMax: 5000
-    };
+    var wsHost = params.get("ws") || params.get("host");
+    var opts = { transports: ["websocket", "polling"], reconnection: true, reconnectionDelay: 1000, reconnectionDelayMax: 5000 };
 
     var socket;
     if (wsHost) {
-      var proto = window.location.protocol === "https:" ? "https://" : "http://";
-      socket = io(proto + wsHost, opts);
+      socket = io((window.location.protocol === "https:" ? "https://" : "http://") + wsHost, opts);
     } else {
       socket = io(opts);
     }
@@ -1630,38 +1356,25 @@ table.log-table tr:first-child td {
       connected = true;
       connDot.classList.add("connected");
       connLabel.textContent = "CONNECTED";
-      addFeedEntry("fused-low", "SYS", "WebSocket connected");
+      addFeedEntry("sys", "SYS", "WebSocket connected");
     });
 
     socket.on("disconnect", function() {
       connected = false;
       connDot.classList.remove("connected");
       connLabel.textContent = "DISCONNECTED";
-      addFeedEntry("fused-medium", "SYS", "Connection lost - reconnecting...");
+      addFeedEntry("alert-medium", "SYS", "Link lost, reconnecting...");
     });
 
     socket.on("state", function(data) {
       if (!data) return;
-
-      // Snapshot previous state
       prevState = JSON.parse(JSON.stringify(state));
-
-      // Merge incoming
-      for (var key in data) {
-        if (data.hasOwnProperty(key)) {
-          state[key] = data[key];
-        }
-      }
-
-      // Generate feed entries from state diff
+      for (var key in data) { if (data.hasOwnProperty(key)) state[key] = data[key]; }
       generateFeedFromState();
-
-      // Update all UI
       updatePanels();
-      updateLog();
     });
 
-    socket.on("connect_error", function(err) {
+    socket.on("connect_error", function() {
       connected = false;
       connDot.classList.remove("connected");
       connLabel.textContent = "RECONNECTING...";
@@ -1671,11 +1384,11 @@ table.log-table tr:first-child td {
   /* ================================================================
      BOOT
      ================================================================ */
-  resizeRadar();
   updateClock();
   setInterval(updateClock, 1000);
   requestAnimationFrame(animate);
   connectSocket();
+  initMap();
 
 })();
 </script>

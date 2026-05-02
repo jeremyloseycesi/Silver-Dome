@@ -24,6 +24,7 @@ class DashboardServer:
         self._thread: threading.Thread | None = None
         self._app = Flask(__name__, template_folder=str(_TEMPLATE_DIR))
         self._app.config["SECRET_KEY"] = "silver-dome-internal"
+        self._app.config["TEMPLATES_AUTO_RELOAD"] = True
         self._sio = SocketIO(self._app, async_mode="threading", cors_allowed_origins="*")
         self._clients: int = 0
         self._last_state: dict | None = None
