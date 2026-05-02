@@ -66,7 +66,7 @@ class FoundryClient:
 
         url = (
             f"{self.base_url}/api/v2/ontologies/"
-            f"{self.ontology_id}/actions/create-threat-object"
+            f"{self.ontology_id}/actions/create-threat-object/apply"
         )
         headers = {
             "Authorization": f"Bearer {self.token}",

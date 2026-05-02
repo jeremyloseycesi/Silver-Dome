@@ -10,7 +10,30 @@ Forward Operating Positions, temporary command posts, and makeshift operations c
 
 ## The Solution
 
-Three-modality sensor fusion (RF + Infrared + Visual) that detects, classifies, and tracks aerial threats. When sensors correlate, a pan/tilt laser gimbal physically locks onto the threat bearing. The full threat picture syncs to Palantir Foundry for operator awareness.
+Four-modality sensor fusion (RF + Infrared + Visual + Distance) that detects, classifies, ranges, and tracks aerial threats. When sensors correlate, a pan/tilt laser gimbal physically locks onto the threat bearing. The full threat picture syncs to Palantir Foundry for operator awareness.
+
+## Why This Matters: Cost
+
+A Patriot intercept costs **$4 million**. A Shahed-136 drone costs **$20,000**. You cannot win an attrition war at that ratio.
+
+Silver Dome costs **under $200** in hardware:
+
+| Component | Cost |
+|-----------|------|
+| Raspberry Pi 5 | $80 |
+| RTL-SDR USB dongle | $25 |
+| HC-SR04 ultrasonic sensor | $3 |
+| HW-416 PIR sensor | $2 |
+| Stepper motor + A4988 driver | $15 |
+| Servo motor | $5 |
+| USB webcam | $15 |
+| LEDs, resistors, wires | $5 |
+| Laser module | $3 |
+| **Total** | **~$153** |
+
+A $153 kit that gives any squad organic early warning. No dedicated operator. No cloud dependency. Deploy in under 10 minutes. The software is free and open source.
+
+Scale: 1,000 kits = $153,000. One Patriot intercept = $4,000,000. You could field **26 Silver Dome kits** for the cost of a single missile.
 
 ## Sensor Array
 
@@ -19,6 +42,7 @@ Three-modality sensor fusion (RF + Infrared + Visual) that detects, classifies, 
 | **RF** | RTL-SDR (RTL2832U) | 2.4 GHz power anomaly detection via FFT |
 | **IR** | HW-416 PIR | Passive infrared heat signature |
 | **Visual** | Camera + YOLOv8 | Object detection and classification |
+| **Distance** | HC-SR04 Ultrasonic | Range measurement for 2D threat picture |
 
 ## Sensor Fusion
 
@@ -68,9 +92,26 @@ python main.py --site-id FOB-ALPHA
 
 ```
 Phone/Drone → [RF Sensor] ──┐
-             [PIR Sensor] ──┤→ Fusion Engine → Gimbal Lock-On
-             [Camera+YOLO] ─┘        ↓              ↓
-                              Palantir Foundry   Laser Target
+             [PIR Sensor] ──┤→ Fusion Engine → Gimbal Lock-On → Palantir Foundry
+             [Camera+YOLO] ─┤        ↓              ↓
+             [HC-SR04 Dist] ┘   LED Status      Laser Target
+                                    ↓
+                            Web Dashboard (:8080)
+```
+
+## Live Dashboard
+
+A self-hosted radar display runs on the Pi at `http://<pi-ip>:8080`. Zero cloud dependency. Shows real-time 2D polar radar view, sensor status, threat log, and confidence scoring. Designed to work air-gapped in contested environments.
+
+## Demo
+
+```bash
+# Scripted 3-minute demo (simulated sensors)
+python demo.py --simulate
+
+# Full system with dashboard
+SILVER_DOME_SIMULATE=true python main.py
+# Then open http://localhost:8080
 ```
 
 ## Team
