@@ -15,22 +15,22 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
-  --bg:           #12161e;
-  --bg-panel:     #181d27;
-  --bg-card:      #1e2430;
-  --bg-hover:     #242a38;
-  --border:       #2a3142;
-  --text:         #e2e6ed;
-  --text-secondary: #8b95a8;
-  --text-dim:     #555f73;
-  --primary:      #00b4d8;
-  --primary-soft: rgba(0, 180, 216, 0.12);
-  --warning:      #e8a735;
-  --warning-soft: rgba(232, 167, 53, 0.12);
-  --danger:       #dc3d55;
-  --danger-soft:  rgba(220, 61, 85, 0.12);
-  --success:      #34b87a;
-  --success-soft: rgba(52, 184, 122, 0.12);
+  --bg:           #1b2028;
+  --bg-panel:     #22272f;
+  --bg-card:      #282e38;
+  --bg-hover:     #2e3542;
+  --border:       #363d4a;
+  --text:         #d4d8de;
+  --text-secondary: #8c929c;
+  --text-dim:     #5c6370;
+  --primary:      #4d9de0;
+  --primary-soft: rgba(77, 157, 224, 0.10);
+  --warning:      #c49a3c;
+  --warning-soft: rgba(196, 154, 60, 0.10);
+  --danger:       #c44d5e;
+  --danger-soft:  rgba(196, 77, 94, 0.08);
+  --success:      #4a9;
+  --success-soft: rgba(68, 170, 153, 0.10);
   --mono:         'JetBrains Mono', monospace;
   --sans:         'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
@@ -117,17 +117,17 @@ html, body {
 }
 .status-badge.all-clear {
   color: var(--primary);
-  border-color: rgba(0, 180, 216, 0.3);
+  border-color: rgba(77, 157, 224, 0.3);
   background: var(--primary-soft);
 }
 .status-badge.detecting {
   color: var(--warning);
-  border-color: rgba(232, 167, 53, 0.3);
+  border-color: rgba(196, 154, 60, 0.3);
   background: var(--warning-soft);
 }
 .status-badge.tracking {
   color: var(--danger);
-  border-color: rgba(220, 61, 85, 0.4);
+  border-color: rgba(196, 77, 94, 0.4);
   background: var(--danger-soft);
 }
 
@@ -248,9 +248,9 @@ html, body {
   border-radius: 3px;
   border: 1px solid;
 }
-.threat-level-tag.low    { color: var(--primary); border-color: rgba(0,180,216,0.3); background: var(--primary-soft); }
-.threat-level-tag.medium { color: var(--warning); border-color: rgba(232,167,53,0.3); background: var(--warning-soft); }
-.threat-level-tag.high   { color: var(--danger);  border-color: rgba(220,61,85,0.4);  background: var(--danger-soft); }
+.threat-level-tag.low    { color: var(--primary); border-color: rgba(77,157,224,0.3); background: var(--primary-soft); }
+.threat-level-tag.medium { color: var(--warning); border-color: rgba(196,154,60,0.3); background: var(--warning-soft); }
+.threat-level-tag.high   { color: var(--danger);  border-color: rgba(196,77,94,0.4);  background: var(--danger-soft); }
 
 .threat-data {
   display: grid;
@@ -357,7 +357,7 @@ html, body {
 .sensor-item.active .sensor-dot {
   background: var(--primary);
   border-color: var(--primary);
-  box-shadow: 0 0 4px rgba(0, 180, 216, 0.4);
+  box-shadow: none;
 }
 
 .sensor-name {
@@ -445,7 +445,7 @@ html, body {
 .laser-dot.active {
   background: var(--danger);
   border-color: var(--danger);
-  box-shadow: 0 0 6px rgba(220, 61, 85, 0.5);
+  box-shadow: none;
 }
 
 .laser-text {
@@ -491,14 +491,14 @@ html, body {
 .feed-entry.rf       { border-left-color: var(--primary); }
 .feed-entry.rf .feed-tag { color: var(--primary); }
 
-.feed-entry.pir      { border-left-color: rgba(0, 180, 216, 0.5); }
-.feed-entry.pir .feed-tag { color: rgba(0, 180, 216, 0.7); }
+.feed-entry.pir      { border-left-color: rgba(77, 157, 224, 0.5); }
+.feed-entry.pir .feed-tag { color: rgba(77, 157, 224, 0.7); }
 
-.feed-entry.visual   { border-left-color: rgba(0, 180, 216, 0.7); }
+.feed-entry.visual   { border-left-color: rgba(77, 157, 224, 0.7); }
 .feed-entry.visual .feed-tag { color: var(--primary); }
 
-.feed-entry.distance { border-left-color: rgba(0, 180, 216, 0.4); }
-.feed-entry.distance .feed-tag { color: rgba(0, 180, 216, 0.6); }
+.feed-entry.distance { border-left-color: rgba(77, 157, 224, 0.4); }
+.feed-entry.distance .feed-tag { color: rgba(77, 157, 224, 0.6); }
 
 .feed-entry.alert-high {
   border-left-color: var(--danger);
@@ -558,16 +558,15 @@ html, body {
 
 /* Site marker */
 .site-marker {
-  width: 18px; height: 18px;
+  width: 14px; height: 14px;
   border-radius: 50%;
-  background: rgba(0, 180, 216, 0.25);
-  border: 2px solid var(--primary);
-  animation: site-pulse 3s ease-in-out infinite;
+  background: rgba(77, 157, 224, 0.20);
+  border: 1.5px solid var(--primary);
 }
 
 @keyframes site-pulse {
-  0%, 100% { transform: scale(1); opacity: 0.9; }
-  50% { transform: scale(1.2); opacity: 1; }
+  0%, 100% { opacity: 0.7; }
+  50% { opacity: 1; }
 }
 
 .site-label-div {
@@ -586,11 +585,11 @@ html, body {
 .map-threat {
   width: 12px; height: 12px;
   border-radius: 50%;
-  background: rgba(220, 61, 85, 0.4);
+  background: rgba(196, 77, 94, 0.4);
   border: 2px solid var(--danger);
 }
 .map-threat.medium {
-  background: rgba(232, 167, 53, 0.3);
+  background: rgba(196, 154, 60, 0.3);
   border-color: var(--warning);
 }
 
@@ -805,13 +804,13 @@ html, body {
   var SITE_LNG    = -122.3937;
   var MAP_SCALE   = 200;
 
-  var COL_BG       = "#12161e";
-  var COL_GRID     = "#1e2430";
-  var COL_RING     = "rgba(0, 180, 216, 0.12)";
-  var COL_PRIMARY  = "#00b4d8";
-  var COL_DIM      = "#555f73";
-  var COL_WARNING  = "#e8a735";
-  var COL_DANGER   = "#dc3d55";
+  var COL_BG       = "#1b2028";
+  var COL_GRID     = "#282e38";
+  var COL_RING     = "rgba(77, 157, 224, 0.10)";
+  var COL_PRIMARY  = "#4d9de0";
+  var COL_DIM      = "#5c6370";
+  var COL_WARNING  = "#c49a3c";
+  var COL_DANGER   = "#c44d5e";
 
   /* ================================================================
      DOM REFS
@@ -1003,7 +1002,7 @@ html, body {
     ctx.clip();
 
     // Crosshair
-    ctx.strokeStyle = "rgba(0, 180, 216, 0.05)";
+    ctx.strokeStyle = "rgba(77, 157, 224, 0.05)";
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(cx, cy - r); ctx.lineTo(cx, cy + r); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(cx - r, cy); ctx.lineTo(cx + r, cy); ctx.stroke();
@@ -1023,9 +1022,9 @@ html, body {
     try {
       var trailArc = 40 * Math.PI / 180;
       var grad = ctx.createConicGradient(sweepRad - trailArc, cx, cy);
-      grad.addColorStop(0, "rgba(0, 180, 216, 0)");
-      grad.addColorStop(0.7, "rgba(0, 180, 216, 0.02)");
-      grad.addColorStop(1, "rgba(0, 180, 216, 0.08)");
+      grad.addColorStop(0, "rgba(77, 157, 224, 0)");
+      grad.addColorStop(0.7, "rgba(77, 157, 224, 0.02)");
+      grad.addColorStop(1, "rgba(77, 157, 224, 0.08)");
       ctx.fillStyle = grad;
       ctx.beginPath(); ctx.moveTo(cx, cy);
       ctx.arc(cx, cy, r, sweepRad - trailArc, sweepRad);
@@ -1052,7 +1051,7 @@ html, body {
     // Outer ring
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.strokeStyle = "rgba(0, 180, 216, 0.2)";
+    ctx.strokeStyle = "rgba(77, 157, 224, 0.2)";
     ctx.lineWidth = 1;
     ctx.stroke();
 
@@ -1061,7 +1060,7 @@ html, body {
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillStyle = COL_PRIMARY;
     ctx.fillText("N", cx, cy - r - 8);
-    ctx.fillStyle = "rgba(0, 180, 216, 0.35)";
+    ctx.fillStyle = "rgba(77, 157, 224, 0.35)";
     ctx.fillText("S", cx, cy + r + 8);
     ctx.fillText("E", cx + r + 10, cy);
     ctx.fillText("W", cx - r - 10, cy);
@@ -1081,7 +1080,7 @@ html, body {
         var ptRad = deg2rad(pt.bearing || 0);
         ctx.beginPath();
         ctx.arc(cx + ptR * Math.cos(ptRad), cy + ptR * Math.sin(ptRad), 1.5, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(0, 180, 216, 0.15)";
+        ctx.fillStyle = "rgba(77, 157, 224, 0.15)";
         ctx.fill();
       }
     }
@@ -1120,7 +1119,7 @@ html, body {
       var gRad = deg2rad(state.gimbal_bearing || 0);
       ctx.beginPath(); ctx.moveTo(cx, cy);
       ctx.lineTo(cx + r * Math.cos(gRad), cy + r * Math.sin(gRad));
-      ctx.strokeStyle = "rgba(0, 180, 216, 0.35)";
+      ctx.strokeStyle = "rgba(77, 157, 224, 0.35)";
       ctx.lineWidth = 1;
       ctx.setLineDash([4, 3]);
       ctx.stroke();
