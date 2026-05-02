@@ -72,7 +72,11 @@ class FoundryClient:
             "Authorization": f"Bearer {self.token}",
             "Content-Type": "application/json",
         }
-        body = {"parameters": threat.to_dict()}
+        # Only send parameters the Foundry action type accepts
+        full = threat.to_dict()
+        accepted_keys = {"timestamp", "confidence", "bearingDeg", "rangeM",
+                         "threatLevel", "siteId", "status"}
+        body = {"parameters": {k: v for k, v in full.items() if k in accepted_keys}}
 
         try:
             logger.debug("POST %s  body=%s", url, json.dumps(body, default=str))
