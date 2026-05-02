@@ -20,6 +20,12 @@ class VisualSensor:
         self._simulate = config.SIMULATE
         self._cap = None
         self._model = None
+        self._use_drone_model = config.YOLO_USE_DRONE_MODEL
+
+        if self._use_drone_model:
+            logger.info("Visual sensor: using DRONE detection model")
+        else:
+            logger.info("Visual sensor: using COCO model (demo mode)")
 
         if not self._simulate:
             self._init_hardware()
@@ -55,8 +61,9 @@ class VisualSensor:
         try:
             from ultralytics import YOLO  # type: ignore
 
-            self._model = YOLO(config.YOLO_MODEL)
-            logger.info("YOLOv8 model loaded: %s", config.YOLO_MODEL)
+            model_path = config.YOLO_DRONE_MODEL if self._use_drone_model else config.YOLO_MODEL
+            self._model = YOLO(model_path)
+            logger.info("YOLOv8 model loaded: %s", model_path)
         except Exception as exc:
             logger.warning("YOLO unavailable (%s) -- falling back to SIMULATE", exc)
             self._simulate = True
@@ -106,7 +113,8 @@ class VisualSensor:
                 continue
             for box in result.boxes:
                 cls_id = int(box.cls[0])
-                if cls_id not in config.YOLO_TARGET_CLASSES:
+                target_classes = config.YOLO_DRONE_CLASSES if self._use_drone_model else config.YOLO_TARGET_CLASSES
+                if cls_id not in target_classes:
                     continue
 
                 conf = float(box.conf[0])
@@ -176,7 +184,10 @@ class VisualSensor:
             (det_center_x - frame_center_x) / frame_w
         ) * config.CAMERA_FOV_H
 
-        cls_name = random.choice(["person", "cell phone", "laptop"])
+        if self._use_drone_model:
+            cls_name = "drone"
+        else:
+            cls_name = random.choice(["person", "cell phone", "laptop"])
         conf = random.uniform(config.YOLO_CONFIDENCE, 0.95)
 
         evt = SensorEvent(

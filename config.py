@@ -86,6 +86,11 @@ YOLO_CONFIDENCE = 0.4       # minimum detection confidence
 # Classes of interest (COCO): person=0, cell phone=67, laptop=63
 YOLO_TARGET_CLASSES = [0, 67, 63]
 
+# Drone detection model (deployment mode)
+YOLO_DRONE_MODEL = "drone_detect_yolov8s.pt"  # fine-tuned on UAV imagery
+YOLO_DRONE_CLASSES = [0]  # class 0 = "drone" in the fine-tuned model
+YOLO_USE_DRONE_MODEL = os.getenv("SILVER_DOME_DRONE_MODEL", "false").lower() == "true"
+
 # ---------------------------------------------------------------------------
 # Sensor Fusion
 # ---------------------------------------------------------------------------
@@ -111,7 +116,7 @@ CLEAR_TIMEOUT_SEC = 10.0
 # ---------------------------------------------------------------------------
 # Palantir Foundry
 # ---------------------------------------------------------------------------
-FOUNDRY_BASE_URL = os.getenv("FOUNDRY_BASE_URL", "https://your-stack.palantirfoundry.com")
+FOUNDRY_BASE_URL = os.getenv("FOUNDRY_BASE_URL", "https://mukund.usw-18.palantirfoundry.com")
 FOUNDRY_TOKEN = os.getenv("FOUNDRY_TOKEN", "")
 FOUNDRY_ONTOLOGY_ID = os.getenv("FOUNDRY_ONTOLOGY_ID", "")
 FOUNDRY_OBJECT_TYPE = os.getenv("FOUNDRY_OBJECT_TYPE", "ThreatObject")

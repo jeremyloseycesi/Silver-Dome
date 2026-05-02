@@ -91,6 +91,9 @@ class FusionEngine:
         # Recent threat log for dashboard (max 20 entries)
         self._threat_log: list[dict] = []
 
+        # Radar sweep history: list of (bearing, range, timestamp) tuples, max 50
+        self._radar_history: list[tuple[float, float, float]] = []
+
     # ------------------------------------------------------------------
     # Thread lifecycle
     # ------------------------------------------------------------------
@@ -242,6 +245,14 @@ class FusionEngine:
                     self._current_range_m = range_m
                     logger.info("Distance: %.2f m at bearing %.1f",
                                 range_m, self._last_bearing)
+                    # Record to radar history
+                    now = time.time()
+                    self._radar_history.append((self._last_bearing, range_m, now))
+                    # Cap at 50 entries and expire older than 30s
+                    self._radar_history = [
+                        (b, r, t) for b, r, t in self._radar_history
+                        if now - t < 30
+                    ][-50:]
             except Exception:
                 logger.exception("Distance measurement failed")
 
@@ -447,7 +458,12 @@ class FusionEngine:
                 "laser_active": self._laser_locked,
                 "site_id": config.SITE_ID,
                 "threats": self._threat_log,
-                "radar_points": [],  # populated by scan sweep if implemented
+                "radar_points": [
+                    {"bearing": b, "range": r, "type": "scan"}
+                    for b, r, t in self._radar_history
+                    if time.time() - t < 30
+                ] + ([{"bearing": self._last_bearing, "range": self._current_range_m, "type": "threat"}]
+                     if self._current_range_m > 0 and self._last_bearing >= 0 else []),
             }
             self._dashboard.push_state(state)
         except Exception:
