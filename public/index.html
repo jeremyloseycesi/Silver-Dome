@@ -15,24 +15,25 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
-  --bg:           #1b2028;
-  --bg-panel:     #22272f;
-  --bg-card:      #282e38;
-  --bg-hover:     #2e3542;
-  --border:       #363d4a;
-  --text:         #d4d8de;
-  --text-secondary: #8c929c;
-  --text-dim:     #5c6370;
-  --primary:      #4d9de0;
-  --primary-soft: rgba(77, 157, 224, 0.10);
-  --warning:      #c49a3c;
-  --warning-soft: rgba(196, 154, 60, 0.10);
-  --danger:       #c44d5e;
-  --danger-soft:  rgba(196, 77, 94, 0.08);
-  --success:      #4a9;
-  --success-soft: rgba(68, 170, 153, 0.10);
-  --mono:         'JetBrains Mono', monospace;
-  --sans:         'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  /* Palantir Blueprint dark theme palette */
+  --bg:           #1c2127;
+  --bg-panel:     #252a31;
+  --bg-card:      #2f343c;
+  --bg-hover:     #383e47;
+  --border:       #383e47;
+  --text:         #f6f7f9;
+  --text-secondary: #abb3bf;
+  --text-dim:     #5f6b7c;
+  --primary:      #2d72d2;
+  --primary-soft: rgba(45, 114, 210, 0.08);
+  --warning:      #c87619;
+  --warning-soft: rgba(200, 118, 25, 0.08);
+  --danger:       #cd4246;
+  --danger-soft:  rgba(205, 66, 70, 0.06);
+  --success:      #238551;
+  --success-soft: rgba(35, 133, 81, 0.08);
+  --mono:         -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, monospace;
+  --sans:         -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 html, body {
@@ -107,28 +108,23 @@ html, body {
 }
 
 .status-badge {
-  font-family: var(--mono);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 1px;
-  padding: 3px 10px;
-  border: 1px solid;
-  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 2px;
+  border: none;
 }
 .status-badge.all-clear {
-  color: var(--primary);
-  border-color: rgba(77, 157, 224, 0.3);
-  background: var(--primary-soft);
+  color: var(--text-secondary);
+  background: var(--bg-card);
 }
 .status-badge.detecting {
-  color: var(--warning);
-  border-color: rgba(196, 154, 60, 0.3);
-  background: var(--warning-soft);
+  color: #d4a017;
+  background: rgba(200, 118, 25, 0.12);
 }
 .status-badge.tracking {
-  color: var(--danger);
-  border-color: rgba(196, 77, 94, 0.4);
-  background: var(--danger-soft);
+  color: #e06060;
+  background: rgba(205, 66, 70, 0.12);
 }
 
 .clock {
@@ -241,16 +237,15 @@ html, body {
 }
 
 .threat-level-tag {
-  font-family: var(--mono);
-  font-size: 10px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 500;
   padding: 2px 8px;
-  border-radius: 3px;
-  border: 1px solid;
+  border-radius: 2px;
+  border: none;
 }
-.threat-level-tag.low    { color: var(--primary); border-color: rgba(77,157,224,0.3); background: var(--primary-soft); }
-.threat-level-tag.medium { color: var(--warning); border-color: rgba(196,154,60,0.3); background: var(--warning-soft); }
-.threat-level-tag.high   { color: var(--danger);  border-color: rgba(196,77,94,0.4);  background: var(--danger-soft); }
+.threat-level-tag.low    { color: var(--text-secondary); background: var(--bg-hover); }
+.threat-level-tag.medium { color: #d4a017; background: rgba(200, 118, 25, 0.12); }
+.threat-level-tag.high   { color: #e06060; background: rgba(205, 66, 70, 0.12); }
 
 .threat-data {
   display: grid;
@@ -443,8 +438,8 @@ html, body {
   transition: all 0.3s;
 }
 .laser-dot.active {
-  background: var(--danger);
-  border-color: var(--danger);
+  background: var(--text-secondary);
+  border-color: var(--text-secondary);
   box-shadow: none;
 }
 
@@ -453,7 +448,7 @@ html, body {
   font-size: 11px;
   font-weight: 500;
 }
-.laser-text.on  { color: var(--danger); }
+.laser-text.on  { color: var(--text); }
 .laser-text.off { color: var(--text-dim); }
 
 /* ---- Detection Feed ---- */
@@ -463,13 +458,10 @@ html, body {
 }
 
 .feed-entry {
-  font-family: var(--mono);
   font-size: 10px;
   line-height: 1.8;
-  padding: 1px 0;
-  border-left: 2px solid transparent;
-  padding-left: 8px;
-  color: var(--text-secondary);
+  padding: 1px 6px;
+  color: var(--text-dim);
 }
 
 .feed-time {
@@ -488,35 +480,15 @@ html, body {
 }
 
 /* Feed entry types */
-.feed-entry.rf       { border-left-color: var(--primary); }
-.feed-entry.rf .feed-tag { color: var(--primary); }
+/* All feed entries use the same muted style — no colored borders */
+.feed-entry.rf .feed-tag,
+.feed-entry.pir .feed-tag,
+.feed-entry.visual .feed-tag,
+.feed-entry.distance .feed-tag,
+.feed-entry.sys .feed-tag { color: var(--text-dim); }
 
-.feed-entry.pir      { border-left-color: rgba(77, 157, 224, 0.5); }
-.feed-entry.pir .feed-tag { color: rgba(77, 157, 224, 0.7); }
-
-.feed-entry.visual   { border-left-color: rgba(77, 157, 224, 0.7); }
-.feed-entry.visual .feed-tag { color: var(--primary); }
-
-.feed-entry.distance { border-left-color: rgba(77, 157, 224, 0.4); }
-.feed-entry.distance .feed-tag { color: rgba(77, 157, 224, 0.6); }
-
-.feed-entry.alert-high {
-  border-left-color: var(--danger);
-  background: var(--danger-soft);
-}
-.feed-entry.alert-high .feed-tag { color: var(--danger); }
-.feed-entry.alert-high .feed-msg { color: var(--danger); }
-
-.feed-entry.alert-medium {
-  border-left-color: var(--warning);
-  background: var(--warning-soft);
-}
-.feed-entry.alert-medium .feed-tag { color: var(--warning); }
-.feed-entry.alert-medium .feed-msg { color: var(--warning); }
-
-.feed-entry.sys {
-  border-left-color: var(--border);
-}
+.feed-entry.alert-high .feed-msg { color: var(--text); font-weight: 500; }
+.feed-entry.alert-medium .feed-msg { color: var(--text-secondary); }
 
 .feed-entry.faded { opacity: 0.3; }
 
@@ -560,7 +532,7 @@ html, body {
 .site-marker {
   width: 14px; height: 14px;
   border-radius: 50%;
-  background: rgba(77, 157, 224, 0.20);
+  background: rgba(45, 114, 210, 0.20);
   border: 1.5px solid var(--primary);
 }
 
@@ -585,11 +557,11 @@ html, body {
 .map-threat {
   width: 12px; height: 12px;
   border-radius: 50%;
-  background: rgba(196, 77, 94, 0.4);
+  background: rgba(205, 66, 70, 0.4);
   border: 2px solid var(--danger);
 }
 .map-threat.medium {
-  background: rgba(196, 154, 60, 0.3);
+  background: rgba(200, 118, 25, 0.3);
   border-color: var(--warning);
 }
 
@@ -804,13 +776,13 @@ html, body {
   var SITE_LNG    = -122.3937;
   var MAP_SCALE   = 200;
 
-  var COL_BG       = "#1b2028";
-  var COL_GRID     = "#282e38";
-  var COL_RING     = "rgba(77, 157, 224, 0.10)";
-  var COL_PRIMARY  = "#4d9de0";
-  var COL_DIM      = "#5c6370";
-  var COL_WARNING  = "#c49a3c";
-  var COL_DANGER   = "#c44d5e";
+  var COL_BG       = "#1c2127";
+  var COL_GRID     = "#2f343c";
+  var COL_RING     = "rgba(45, 114, 210, 0.08)";
+  var COL_PRIMARY  = "#2d72d2";
+  var COL_DIM      = "#5f6b7c";
+  var COL_WARNING  = "#c87619";
+  var COL_DANGER   = "#cd4246";
 
   /* ================================================================
      DOM REFS
@@ -1002,7 +974,7 @@ html, body {
     ctx.clip();
 
     // Crosshair
-    ctx.strokeStyle = "rgba(77, 157, 224, 0.05)";
+    ctx.strokeStyle = "rgba(45, 114, 210, 0.05)";
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(cx, cy - r); ctx.lineTo(cx, cy + r); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(cx - r, cy); ctx.lineTo(cx + r, cy); ctx.stroke();
@@ -1022,9 +994,9 @@ html, body {
     try {
       var trailArc = 40 * Math.PI / 180;
       var grad = ctx.createConicGradient(sweepRad - trailArc, cx, cy);
-      grad.addColorStop(0, "rgba(77, 157, 224, 0)");
-      grad.addColorStop(0.7, "rgba(77, 157, 224, 0.02)");
-      grad.addColorStop(1, "rgba(77, 157, 224, 0.08)");
+      grad.addColorStop(0, "rgba(45, 114, 210, 0)");
+      grad.addColorStop(0.7, "rgba(45, 114, 210, 0.02)");
+      grad.addColorStop(1, "rgba(45, 114, 210, 0.08)");
       ctx.fillStyle = grad;
       ctx.beginPath(); ctx.moveTo(cx, cy);
       ctx.arc(cx, cy, r, sweepRad - trailArc, sweepRad);
@@ -1051,7 +1023,7 @@ html, body {
     // Outer ring
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.strokeStyle = "rgba(77, 157, 224, 0.2)";
+    ctx.strokeStyle = "rgba(45, 114, 210, 0.2)";
     ctx.lineWidth = 1;
     ctx.stroke();
 
@@ -1060,7 +1032,7 @@ html, body {
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillStyle = COL_PRIMARY;
     ctx.fillText("N", cx, cy - r - 8);
-    ctx.fillStyle = "rgba(77, 157, 224, 0.35)";
+    ctx.fillStyle = "rgba(45, 114, 210, 0.35)";
     ctx.fillText("S", cx, cy + r + 8);
     ctx.fillText("E", cx + r + 10, cy);
     ctx.fillText("W", cx - r - 10, cy);
@@ -1080,7 +1052,7 @@ html, body {
         var ptRad = deg2rad(pt.bearing || 0);
         ctx.beginPath();
         ctx.arc(cx + ptR * Math.cos(ptRad), cy + ptR * Math.sin(ptRad), 1.5, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(77, 157, 224, 0.15)";
+        ctx.fillStyle = "rgba(45, 114, 210, 0.15)";
         ctx.fill();
       }
     }
@@ -1119,7 +1091,7 @@ html, body {
       var gRad = deg2rad(state.gimbal_bearing || 0);
       ctx.beginPath(); ctx.moveTo(cx, cy);
       ctx.lineTo(cx + r * Math.cos(gRad), cy + r * Math.sin(gRad));
-      ctx.strokeStyle = "rgba(77, 157, 224, 0.35)";
+      ctx.strokeStyle = "rgba(45, 114, 210, 0.35)";
       ctx.lineWidth = 1;
       ctx.setLineDash([4, 3]);
       ctx.stroke();
@@ -1255,8 +1227,8 @@ html, body {
       var pct = Math.round(conf * 100);
       confPct.textContent = pct + "%";
       confFill.style.width = pct + "%";
-      confFill.style.background = conf >= 0.85 ? COL_DANGER : conf >= 0.6 ? COL_WARNING : COL_PRIMARY;
-      confPct.style.color = conf >= 0.85 ? COL_DANGER : conf >= 0.6 ? COL_WARNING : "var(--text-secondary)";
+      confFill.style.background = COL_PRIMARY;
+      confPct.style.color = "var(--text-secondary)";
     }
 
     gimbalNeedle.style.transform = "translateX(-50%) rotate(" + (state.gimbal_bearing || 0) + "deg)";
