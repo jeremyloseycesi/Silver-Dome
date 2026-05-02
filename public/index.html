@@ -109,22 +109,12 @@ html, body {
 
 .status-badge {
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 400;
   padding: 2px 8px;
   border-radius: 2px;
   border: none;
-}
-.status-badge.all-clear {
   color: var(--text-secondary);
   background: var(--bg-card);
-}
-.status-badge.detecting {
-  color: #d4a017;
-  background: rgba(200, 118, 25, 0.12);
-}
-.status-badge.tracking {
-  color: #e06060;
-  background: rgba(205, 66, 70, 0.12);
 }
 
 .clock {
@@ -239,13 +229,8 @@ html, body {
 .threat-level-tag {
   font-size: 11px;
   font-weight: 500;
-  padding: 2px 8px;
-  border-radius: 2px;
-  border: none;
+  color: var(--text-secondary);
 }
-.threat-level-tag.low    { color: var(--text-secondary); background: var(--bg-hover); }
-.threat-level-tag.medium { color: #d4a017; background: rgba(200, 118, 25, 0.12); }
-.threat-level-tag.high   { color: #e06060; background: rgba(205, 66, 70, 0.12); }
 
 .threat-data {
   display: grid;
@@ -470,9 +455,9 @@ html, body {
 }
 
 .feed-tag {
-  font-weight: 600;
+  font-weight: 500;
   margin-right: 4px;
-  color: var(--text-secondary);
+  color: var(--text-dim);
 }
 
 .feed-msg {
@@ -480,15 +465,7 @@ html, body {
 }
 
 /* Feed entry types */
-/* All feed entries use the same muted style — no colored borders */
-.feed-entry.rf .feed-tag,
-.feed-entry.pir .feed-tag,
-.feed-entry.visual .feed-tag,
-.feed-entry.distance .feed-tag,
-.feed-entry.sys .feed-tag { color: var(--text-dim); }
-
-.feed-entry.alert-high .feed-msg { color: var(--text); font-weight: 500; }
-.feed-entry.alert-medium .feed-msg { color: var(--text-secondary); }
+/* All feed entries identical — no color differentiation */
 
 .feed-entry.faded { opacity: 0.3; }
 
@@ -883,15 +860,14 @@ html, body {
 
     map = L.map("mapContainer", {
       center: [SITE_LAT, SITE_LNG],
-      zoom: 16,
+      zoom: 17,
       zoomControl: true,
       attributionControl: true
     });
 
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>',
-      subdomains: "abcd",
-      maxZoom: 20
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+      attribution: '&copy; Esri, Maxar, Earthstar Geographics',
+      maxZoom: 19
     }).addTo(map);
 
     // Site marker
