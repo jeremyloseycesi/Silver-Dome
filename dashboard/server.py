@@ -61,7 +61,7 @@ class DashboardServer:
                     if jpeg is not None:
                         yield (b"--frame\r\n"
                                b"Content-Type: image/jpeg\r\n\r\n" + jpeg + b"\r\n")
-                    time.sleep(0.05)  # ~20 fps max
+                    time.sleep(0.15)  # ~7 fps — match inference rate, reduce CPU
 
             return Response(generate(), mimetype="multipart/x-mixed-replace; boundary=frame")
 

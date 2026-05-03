@@ -22,7 +22,7 @@ _MODELS_DIR = Path(__file__).parent.parent / "models"
 _SHAHED_MODEL = _MODELS_DIR / "shahed.pt"
 
 # Scan interval
-_SCAN_INTERVAL = 0.3  # seconds between frames
+_SCAN_INTERVAL = 0.5  # seconds between inference frames
 
 # Simulated sensor delay range (seconds) after a visual detection
 _SIM_DELAY_MIN = 0.05
@@ -238,7 +238,7 @@ class DroneDetector:
                     cv2.FONT_HERSHEY_SIMPLEX, 0.4, (128, 128, 128), 1)
 
         # Encode to JPEG and store for MJPEG streaming
-        _, jpeg = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 70])
+        _, jpeg = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 50])
         with self._frame_lock:
             self._latest_jpeg = jpeg.tobytes()
 
