@@ -51,39 +51,52 @@ class DashboardServer:
         @self._app.route("/video_feed")
         def video_feed():
             """MJPEG stream from the drone detector camera."""
-            detector = self._components.get("drone_detector")
-            if detector is None or not hasattr(detector, "get_latest_jpeg"):
-                return "No camera available", 503
-
-            def generate():
-                while True:
-                    jpeg = detector.get_latest_jpeg()
-                    if jpeg is not None:
-                        yield (b"--frame\r\n"
-                               b"Content-Type: image/jpeg\r\n\r\n" + jpeg + b"\r\n")
-                    time.sleep(0.15)  # ~7 fps — match inference rate, reduce CPU
-
-            return Response(generate(), mimetype="multipart/x-mixed-replace; boundary=frame")
+            return self._handle_video_feed()
 
         @self._app.route("/api/status")
         def api_status():
-            components = {}
-            for name, comp in self._components.items():
-                try:
-                    if hasattr(comp, "status"):
-                        components[name] = comp.status()
-                    else:
-                        components[name] = {"registered": True}
-                except Exception as e:
-                    components[name] = {"error": str(e)}
-            return {
-                "system": "silver-dome",
-                "timestamp": time.time(),
-                "mode": "simulate" if config.SIMULATE else "live",
-                "site_id": config.SITE_ID,
-                "dashboard_clients": self._clients,
-                "components": components,
-            }
+            return self._build_status_response()
+
+    def _handle_video_feed(self):
+        """Handle video feed request and return MJPEG stream."""
+        detector = self._components.get("drone_detector")
+        if detector is None or not hasattr(detector, "get_latest_jpeg"):
+            return "No camera available", 503
+
+        def generate():
+            while True:
+                jpeg = detector.get_latest_jpeg()
+                if jpeg is not None:
+                    yield (b"--frame\r\n"
+                           b"Content-Type: image/jpeg\r\n\r\n" + jpeg + b"\r\n")
+                time.sleep(0.15)  # ~7 fps — match inference rate, reduce CPU
+
+        return Response(generate(), mimetype="multipart/x-mixed-replace; boundary=frame")
+
+    def _build_status_response(self):
+        """Build the status response with component information."""
+        components = {}
+        for name, comp in self._components.items():
+            components[name] = self._get_component_status(comp)
+        
+        return {
+            "system": "silver-dome",
+            "timestamp": time.time(),
+            "mode": "simulate" if config.SIMULATE else "live",
+            "site_id": config.SITE_ID,
+            "dashboard_clients": self._clients,
+            "components": components,
+        }
+
+    def _get_component_status(self, comp):
+        """Get status for a single component."""
+        try:
+            if hasattr(comp, "status"):
+                return comp.status()
+            else:
+                return {"registered": True}
+        except Exception as e:
+            return {"error": str(e)}
 
     # ------------------------------------------------------------------
     # WebSocket events

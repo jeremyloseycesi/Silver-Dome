@@ -98,92 +98,107 @@ class AcousticSensor:
 
     def _analyze_audio(self) -> SensorEvent | None:
         """Read audio chunk, run FFT, detect drone-like spectral pattern."""
+        raw = self._read_audio_chunk()
+        if raw is None:
+            return None
+
+        spectrum = self._compute_spectrum(raw)
+        drone_energy, ambient_energy = self._compute_energies(spectrum)
+        self._last_energy = float(drone_energy)
+
+        peak_ratio = drone_energy / max(ambient_energy, 1e-10)
+        harmonic_score = self._compute_harmonic_score(spectrum, drone_energy)
+        drone_score = self._compute_drone_score(peak_ratio, drone_energy, harmonic_score)
+        self._last_drone_score = float(drone_score)
+
+        return self._create_detection_event(drone_score, drone_energy, peak_ratio, harmonic_score, spectrum)
+
+    def _read_audio_chunk(self):
+        """Read audio chunk from stream."""
         try:
-            raw = self._stream.read(CHUNK, exception_on_overflow=False)
+            return self._stream.read(CHUNK, exception_on_overflow=False)
         except Exception:
             return None
 
-        # Convert to numpy
+    def _compute_spectrum(self, raw):
+        """Convert raw audio to frequency spectrum."""
         samples = np.frombuffer(raw, dtype=np.int16).astype(np.float64)
-
-        # Apply Hanning window to reduce spectral leakage
         window = np.hanning(len(samples))
         samples = samples * window
-
-        # FFT
         spectrum = np.abs(np.fft.rfft(samples))
-        spectrum = spectrum / (CHUNK / 2)  # Normalize
+        return spectrum / (CHUNK / 2)
 
-        # Energy in drone band vs ambient
+    def _compute_energies(self, spectrum):
+        """Compute energy in drone band and ambient band."""
         drone_energy = np.mean(spectrum[self._drone_mask]) if np.any(self._drone_mask) else 0
         ambient_energy = np.mean(spectrum[self._ambient_mask]) if np.any(self._ambient_mask) else 1e-10
+        return drone_energy, ambient_energy
 
-        self._last_energy = float(drone_energy)
+    def _compute_harmonic_score(self, spectrum, drone_energy):
+        """Analyze harmonic patterns in drone frequency band."""
+        if drone_energy <= ENERGY_THRESHOLD:
+            return 0.0
 
-        # Peak ratio: how much louder is the drone band vs ambient?
-        peak_ratio = drone_energy / max(ambient_energy, 1e-10)
-
-        # Find dominant peaks in drone band for harmonic analysis
         drone_spectrum = spectrum[self._drone_mask]
         drone_freqs = self._freqs[self._drone_mask]
 
-        harmonic_score = 0.0
-        if len(drone_spectrum) > 0 and drone_energy > ENERGY_THRESHOLD:
-            # Find the top peaks
-            peak_indices = np.argsort(drone_spectrum)[-HARMONIC_COUNT:]
-            peak_freqs = drone_freqs[peak_indices]
-            peak_amps = drone_spectrum[peak_indices]
+        if len(drone_spectrum) == 0:
+            return 0.0
 
-            if len(peak_freqs) >= 2:
-                # Check for harmonic relationship (peaks at f, 2f, 3f)
-                fundamental = np.min(peak_freqs[peak_freqs > 0])
-                if fundamental > 0:
-                    harmonic_hits = 0
-                    for pf in peak_freqs:
-                        ratio = pf / fundamental
-                        # Check if ratio is close to an integer (harmonic)
-                        if abs(ratio - round(ratio)) < 0.15:
-                            harmonic_hits += 1
-                    harmonic_score = harmonic_hits / HARMONIC_COUNT
+        peak_indices = np.argsort(drone_spectrum)[-HARMONIC_COUNT:]
+        peak_freqs = drone_freqs[peak_indices]
 
-        # Combined drone score
-        drone_score = 0.0
-        if peak_ratio >= PEAK_RATIO_THRESHOLD and drone_energy > ENERGY_THRESHOLD:
-            # Base score from peak ratio (capped at 1.0)
-            ratio_score = min(peak_ratio / (PEAK_RATIO_THRESHOLD * 3), 1.0)
-            # Boost for harmonic pattern
-            drone_score = ratio_score * 0.7 + harmonic_score * 0.3
+        if len(peak_freqs) < 2:
+            return 0.0
 
-        self._last_drone_score = float(drone_score)
+        fundamental = np.min(peak_freqs[peak_freqs > 0])
+        if fundamental <= 0:
+            return 0.0
 
-        # Emit detection if score is high enough and cooldown elapsed
-        if drone_score >= 0.4:
-            now = time.time()
-            if (now - self._last_detection_time) < DETECTION_COOLDOWN:
-                return None
+        harmonic_hits = sum(1 for pf in peak_freqs if abs(pf / fundamental - round(pf / fundamental)) < 0.15)
+        return harmonic_hits / HARMONIC_COUNT
 
-            confidence = min(drone_score, 0.95)
+    def _compute_drone_score(self, peak_ratio, drone_energy, harmonic_score):
+        """Calculate combined drone detection score."""
+        if peak_ratio < PEAK_RATIO_THRESHOLD or drone_energy <= ENERGY_THRESHOLD:
+            return 0.0
 
-            logger.info(
-                "ACOUSTIC DETECTION: score=%.2f  energy=%.3f  ratio=%.1f  harmonic=%.2f",
-                drone_score, drone_energy, peak_ratio, harmonic_score,
-            )
+        ratio_score = min(peak_ratio / (PEAK_RATIO_THRESHOLD * 3), 1.0)
+        return ratio_score * 0.7 + harmonic_score * 0.3
 
-            return SensorEvent(
-                sensor_type="acoustic",
-                timestamp=now,
-                confidence=round(confidence, 3),
-                bearing_hint=-1,  # Mic can't determine direction
-                metadata={
-                    "drone_score": round(drone_score, 3),
-                    "drone_energy": round(drone_energy, 4),
-                    "peak_ratio": round(peak_ratio, 2),
-                    "harmonic_score": round(harmonic_score, 3),
-                    "dominant_freq_hz": round(float(drone_freqs[np.argmax(drone_spectrum)])) if len(drone_spectrum) > 0 else 0,
-                },
-            )
+    def _create_detection_event(self, drone_score, drone_energy, peak_ratio, harmonic_score, spectrum):
+        """Create detection event if score threshold is met."""
+        if drone_score < 0.4:
+            return None
 
-        return None
+        now = time.time()
+        if (now - self._last_detection_time) < DETECTION_COOLDOWN:
+            return None
+
+        confidence = min(drone_score, 0.95)
+
+        logger.info(
+            "ACOUSTIC DETECTION: score=%.2f  energy=%.3f  ratio=%.1f  harmonic=%.2f",
+            drone_score, drone_energy, peak_ratio, harmonic_score,
+        )
+
+        drone_spectrum = spectrum[self._drone_mask]
+        drone_freqs = self._freqs[self._drone_mask]
+        dominant_freq = round(float(drone_freqs[np.argmax(drone_spectrum)])) if len(drone_spectrum) > 0 else 0
+
+        return SensorEvent(
+            sensor_type="acoustic",
+            timestamp=now,
+            confidence=round(confidence, 3),
+            bearing_hint=-1,
+            metadata={
+                "drone_score": round(drone_score, 3),
+                "drone_energy": round(drone_energy, 4),
+                "peak_ratio": round(peak_ratio, 2),
+                "harmonic_score": round(harmonic_score, 3),
+                "dominant_freq_hz": dominant_freq,
+            },
+        )
 
     def stop(self):
         self._stop_event.set()

@@ -229,14 +229,14 @@ if __name__ == "__main__":
     )
 
     sensor = DistanceSensor()
-    print(f"Sensor type : {sensor.get_type()}")
-    print(f"Available   : {sensor.is_available()}")
-    print(f"\nTaking 10 readings:\n")
+    print("Sensor type : {}".format(sensor.get_type()))
+    print("Available   : {}".format(sensor.is_available()))
+    print("\nTaking 10 readings:\n")
 
     for i in range(1, 11):
         d = sensor.measure()
         bar = "#" * int(d * 10) if d > 0 else "---"
-        print(f"  [{i:>2}]  {d:>6.3f} m  {bar}")
+        print("  [{:>2}]  {:>6.3f} m  {}".format(i, d, bar))
         time.sleep(0.3)
 
     sensor.cleanup()

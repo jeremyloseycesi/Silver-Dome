@@ -161,7 +161,7 @@ class DroneDetector:
             with self._overlay_lock:
                 boxes = self._overlay_boxes if time.time() < self._overlay_expire else []
 
-            frame_h, frame_w = frame.shape[:2]
+            _, _ = frame.shape[:2]
             for (x1, y1, x2, y2, conf, cls_name) in boxes:
                 color = (0, 0, 255)
                 cv2.rectangle(frame, (int(x1), int(y1)), (int(x2), int(y2)), color, 2)
@@ -210,7 +210,7 @@ class DroneDetector:
 
     def _run_inference(self, frame) -> Optional[SensorEvent]:
         """Run YOLO on a frame, update overlay, return SensorEvent or None."""
-        frame_h, frame_w = frame.shape[:2]
+        _, frame_w = frame.shape[:2]
         frame_center_x = frame_w / 2.0
 
         results = self._model(frame, conf=config.YOLO_CONFIDENCE, verbose=False)

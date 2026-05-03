@@ -100,7 +100,7 @@ class VisualSensor:
             logger.warning("Failed to capture frame from camera")
             return None
 
-        frame_h, frame_w = frame.shape[:2]
+        _, frame_w = frame.shape[:2]
         frame_center_x = frame_w / 2.0
 
         results = self._model(frame, conf=config.YOLO_CONFIDENCE, verbose=False)
@@ -111,49 +111,9 @@ class VisualSensor:
         for result in results:
             if result.boxes is None:
                 continue
-            for box in result.boxes:
-                cls_id = int(box.cls[0])
-                target_classes = config.YOLO_DRONE_CLASSES if self._use_drone_model else config.YOLO_TARGET_CLASSES
-                if cls_id not in target_classes:
-                    continue
-
-                conf = float(box.conf[0])
-                if conf <= best_conf:
-                    continue
-
-                # Bounding box: xyxy format
-                x1, y1, x2, y2 = box.xyxy[0].tolist()
-                det_center_x = (x1 + x2) / 2.0
-                bbox_w = x2 - x1
-                bbox_h = y2 - y1
-
-                # Bearing offset from frame center
-                bearing_offset = (
-                    (det_center_x - frame_center_x) / frame_w
-                ) * config.CAMERA_FOV_H
-
-                # Map COCO class id to name
-                cls_name = result.names.get(cls_id, str(cls_id))
-
-                best_conf = conf
-                best_event = SensorEvent(
-                    sensor_type="visual",
-                    timestamp=time.time(),
-                    confidence=conf,
-                    bearing_hint=round(bearing_offset, 2),
-                    metadata={
-                        "yolo_class": cls_name,
-                        "yolo_class_id": cls_id,
-                        "bbox": [
-                            round(x1, 1),
-                            round(y1, 1),
-                            round(bbox_w, 1),
-                            round(bbox_h, 1),
-                        ],
-                        "frame_x_center": round(det_center_x, 1),
-                        "frame_width": frame_w,
-                    },
-                )
+            best_event = self._process_boxes(result, frame_w, frame_center_x, best_event, best_conf)
+            if best_event:
+                best_conf = best_event.confidence
 
         if best_event:
             logger.info(
@@ -162,6 +122,55 @@ class VisualSensor:
                 best_event.confidence,
                 best_event.bearing_hint,
             )
+        return best_event
+
+    def _process_boxes(self, result, frame_w, frame_center_x, best_event, best_conf):
+        """Process YOLO detection boxes and return the best event."""
+        target_classes = config.YOLO_DRONE_CLASSES if self._use_drone_model else config.YOLO_TARGET_CLASSES
+        
+        for box in result.boxes:
+            cls_id = int(box.cls[0])
+            if cls_id not in target_classes:
+                continue
+
+            conf = float(box.conf[0])
+            if conf <= best_conf:
+                continue
+
+            # Bounding box: xyxy format
+            x1, y1, x2, y2 = box.xyxy[0].tolist()
+            det_center_x = (x1 + x2) / 2.0
+            bbox_w = x2 - x1
+            bbox_h = y2 - y1
+
+            # Bearing offset from frame center
+            bearing_offset = (
+                (det_center_x - frame_center_x) / frame_w
+            ) * config.CAMERA_FOV_H
+
+            # Map COCO class id to name
+            cls_name = result.names.get(cls_id, str(cls_id))
+
+            best_conf = conf
+            best_event = SensorEvent(
+                sensor_type="visual",
+                timestamp=time.time(),
+                confidence=conf,
+                bearing_hint=round(bearing_offset, 2),
+                metadata={
+                    "yolo_class": cls_name,
+                    "yolo_class_id": cls_id,
+                    "bbox": [
+                        round(x1, 1),
+                        round(y1, 1),
+                        round(bbox_w, 1),
+                        round(bbox_h, 1),
+                    ],
+                    "frame_x_center": round(det_center_x, 1),
+                    "frame_width": frame_w,
+                },
+            )
+        
         return best_event
 
     # ------------------------------------------------------------------
@@ -173,7 +182,7 @@ class VisualSensor:
         logger.debug("[SIM] Visual scan skipped -- no hardware, no fake events")
         return None
 
-    def _scan_simulate_DISABLED(self) -> Optional[SensorEvent]:
+    def _scan_simulate_disabled(self) -> Optional[SensorEvent]:
         # Short delay to mimic inference time
         time.sleep(random.uniform(0.05, 0.15))
 
