@@ -608,6 +608,20 @@ html, body {
       border-color: var(--danger);
       box-shadow: 0 4px 20px rgba(205, 66, 70, 0.3);
     }
+    .camera-toggle {
+      font-size: 12px; cursor: pointer; color: var(--text-dim);
+      padding: 0 4px; line-height: 1; margin-left: 6px;
+    }
+    .camera-toggle:hover { color: var(--text); }
+    .camera-show-btn {
+      position: absolute; top: 10px; right: 10px; z-index: 1000;
+      font-family: var(--mono); font-size: 10px; font-weight: 600;
+      color: var(--text-secondary); background: var(--bg-panel);
+      border: 1px solid var(--border); border-radius: 3px;
+      padding: 4px 10px; cursor: pointer; letter-spacing: 0.5px;
+      display: none;
+    }
+    .camera-show-btn:hover { background: var(--bg-card); color: var(--text); }
     .camera-pip-header {
       display: flex;
       align-items: center;
@@ -905,12 +919,14 @@ html, body {
       <div class="camera-pip-header">
         <span class="camera-title">LIVE FEED</span>
         <span class="camera-badge" id="cameraBadge">SCANNING</span>
+        <span class="camera-toggle" id="cameraToggle" onclick="toggleCamera()" title="Toggle camera feed">&#x2715;</span>
       </div>
       <div class="camera-pip-wrap">
         <img id="cameraFeed" src="/video_feed" alt="Camera Feed" />
         <div class="camera-overlay-br" id="cameraOverlayBr">NO THREAT</div>
       </div>
     </div>
+    <div class="camera-show-btn" id="cameraShowBtn" onclick="toggleCamera()">SHOW CAMERA</div>
   </div>
 
 </div>
@@ -1770,6 +1786,25 @@ html, body {
       connLabel.textContent = "RECONNECTING...";
     });
   }
+
+  /* ================================================================
+     CAMERA TOGGLE
+     ================================================================ */
+  window.toggleCamera = function() {
+    var pip = document.getElementById("cameraPip");
+    var btn = document.getElementById("cameraShowBtn");
+    var feed = document.getElementById("cameraFeed");
+    if (!pip || !btn) return;
+    if (pip.style.display === "none") {
+      pip.style.display = "";
+      btn.style.display = "none";
+      feed.src = "/video_feed";
+    } else {
+      pip.style.display = "none";
+      btn.style.display = "block";
+      feed.src = "";
+    }
+  };
 
   /* ================================================================
      BOOT
