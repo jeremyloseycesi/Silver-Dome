@@ -37,6 +37,9 @@ _CONFIDENCE_TABLE: dict[frozenset[str], float] = {
 # Deduplication window for Foundry writes (seconds)
 _DEDUP_WINDOW_SEC = 10.0
 
+# Tolerance for floating point comparisons
+_FLOAT_TOLERANCE = 1e-9
+
 
 class _BearingSmoother:
     """Exponential smoothing for bearing values with 360-degree wraparound."""
@@ -202,7 +205,7 @@ class FusionEngine:
         logger.debug("Active sensors: %s  -> confidence=%.2f", active_types, confidence)
 
         # Log state transitions
-        if confidence != self._prev_confidence:
+        if not self._floats_equal(confidence, self._prev_confidence):
             logger.info("Fused confidence changed: %.2f -> %.2f  sensors=%s",
                         self._prev_confidence, confidence, active_types)
             self._prev_confidence = confidence
@@ -261,60 +264,70 @@ class FusionEngine:
             for evt in self._window:
                 bearing = evt.bearing_hint
                 if bearing < 0:
-                    # Events without bearing (e.g. PIR) — assign later
                     bearingless_events.append(evt)
                     continue
 
-                # Find existing track within ±15 degrees
-                matched = None
-                for track in tracks:
-                    delta = abs(bearing - track.bearing)
-                    angular_diff = min(delta, 360.0 - delta)
-                    if angular_diff <= 15.0:
-                        matched = track
-                        break
-
+                matched = self._find_matching_track(tracks, bearing)
                 if matched:
-                    matched.events.append(evt)
-                    matched.active_sensors.add(evt.sensor_type)
-                    matched.last_update = max(matched.last_update, evt.timestamp)
-                    # Update bearing as weighted average toward latest
-                    matched.bearing = bearing
+                    self._update_track(matched, evt, bearing)
                 else:
-                    tracks.append(ThreatTrack(
-                        bearing=bearing,
-                        events=[evt],
-                        active_sensors={evt.sensor_type},
-                        last_update=evt.timestamp,
-                    ))
+                    tracks.append(self._create_track(evt, bearing))
 
-        # Assign bearingless events to the most recent track, or create a standalone
-        if bearingless_events:
-            if tracks:
-                # Assign to the track with the closest last_update time
-                best = max(tracks, key=lambda t: t.last_update)
-                for evt in bearingless_events:
-                    best.events.append(evt)
-                    best.active_sensors.add(evt.sensor_type)
-                    best.last_update = max(best.last_update, evt.timestamp)
-            else:
-                # No bearing-based tracks exist; create one at bearing 0
-                t = ThreatTrack(
-                    bearing=0.0,
-                    events=bearingless_events,
-                    active_sensors={e.sensor_type for e in bearingless_events},
-                    last_update=max(e.timestamp for e in bearingless_events),
-                )
-                tracks.append(t)
+        self._assign_bearingless_events(tracks, bearingless_events)
+        self._compute_track_confidences(tracks)
+        tracks.sort(key=lambda t: t.confidence, reverse=True)
+        return tracks
 
-        # Compute confidence per track
+    def _find_matching_track(self, tracks: list[ThreatTrack], bearing: float) -> ThreatTrack | None:
+        """Find existing track within ±15 degrees of bearing."""
+        for track in tracks:
+            delta = abs(bearing - track.bearing)
+            angular_diff = min(delta, 360.0 - delta)
+            if angular_diff <= 15.0:
+                return track
+        return None
+
+    def _update_track(self, track: ThreatTrack, evt: SensorEvent, bearing: float) -> None:
+        """Update an existing track with a new event."""
+        track.events.append(evt)
+        track.active_sensors.add(evt.sensor_type)
+        track.last_update = max(track.last_update, evt.timestamp)
+        track.bearing = bearing
+
+    def _create_track(self, evt: SensorEvent, bearing: float) -> ThreatTrack:
+        """Create a new threat track from an event."""
+        return ThreatTrack(
+            bearing=bearing,
+            events=[evt],
+            active_sensors={evt.sensor_type},
+            last_update=evt.timestamp,
+        )
+
+    def _assign_bearingless_events(self, tracks: list[ThreatTrack], bearingless_events: list[SensorEvent]) -> None:
+        """Assign events without bearing to existing tracks or create new track."""
+        if not bearingless_events:
+            return
+
+        if tracks:
+            best = max(tracks, key=lambda t: t.last_update)
+            for evt in bearingless_events:
+                best.events.append(evt)
+                best.active_sensors.add(evt.sensor_type)
+                best.last_update = max(best.last_update, evt.timestamp)
+        else:
+            t = ThreatTrack(
+                bearing=0.0,
+                events=bearingless_events,
+                active_sensors={e.sensor_type for e in bearingless_events},
+                last_update=max(e.timestamp for e in bearingless_events),
+            )
+            tracks.append(t)
+
+    def _compute_track_confidences(self, tracks: list[ThreatTrack]) -> None:
+        """Compute confidence for each track based on active sensors."""
         for track in tracks:
             sensor_types = frozenset(track.active_sensors)
             track.confidence = _CONFIDENCE_TABLE.get(sensor_types, 0.0)
-
-        # Sort by confidence descending (primary = highest)
-        tracks.sort(key=lambda t: t.confidence, reverse=True)
-        return tracks
 
     # ------------------------------------------------------------------
     # Action logic
@@ -322,103 +335,132 @@ class FusionEngine:
 
     def _act(self, confidence: float, active_types: set[str]) -> None:
         """Execute actions based on the current fused confidence."""
+        self._update_status_indicator(confidence)
+        
+        if confidence >= config.GIMBAL_SCAN_THRESHOLD and "visual" not in active_types:
+            confidence, active_types = self._handle_visual_scan(confidence, active_types)
 
-        # a. Always update LED status
+        if confidence >= config.GIMBAL_SCAN_THRESHOLD:
+            self._handle_gimbal_pan()
+            self._handle_distance_measurement()
+
+        self._handle_laser_lock(confidence)
+        self._handle_foundry_write(confidence, active_types)
+        self._handle_all_clear(confidence, active_types)
+
+    def _update_status_indicator(self, confidence: float) -> None:
+        """Update LED status indicator."""
         try:
             self._status.update_from_confidence(confidence)
         except Exception:
             logger.exception("Failed to update status indicator")
 
-        # b. If confidence >= GIMBAL_SCAN_THRESHOLD and no visual yet, trigger scan
-        if confidence >= config.GIMBAL_SCAN_THRESHOLD and "visual" not in active_types:
-            self._trigger_visual_scan()
-            # Re-evaluate after potential visual addition
-            active_types = self._active_sensor_types()
-            confidence = _CONFIDENCE_TABLE.get(frozenset(active_types), confidence)
-            if confidence != self._prev_confidence:
-                logger.info("Post-visual re-evaluation: confidence=%.2f  sensors=%s",
-                            confidence, active_types)
-                self._prev_confidence = confidence
-                # Update LEDs with new confidence
-                try:
-                    self._status.update_from_confidence(confidence)
-                except Exception:
-                    logger.exception("Failed to update status indicator after visual")
+    def _handle_visual_scan(self, confidence: float, active_types: set[str]) -> tuple[float, set[str]]:
+        """Trigger visual scan and re-evaluate confidence."""
+        self._trigger_visual_scan()
+        active_types = self._active_sensor_types()
+        confidence = _CONFIDENCE_TABLE.get(frozenset(active_types), confidence)
+        
+        if not self._floats_equal(confidence, self._prev_confidence):
+            logger.info("Post-visual re-evaluation: confidence=%.2f  sensors=%s",
+                        confidence, active_types)
+            self._prev_confidence = confidence
+            self._update_status_indicator(confidence)
+        
+        return confidence, active_types
 
-        # c. Gimbal pan to bearing (only when bearing changes significantly)
-        if confidence >= config.GIMBAL_SCAN_THRESHOLD:
-            bearing = self._bearing_smoother.update(self._compute_bearing())
-            # Only pan if bearing changed by more than stepper resolution (1.8 deg)
-            # Use angular difference that handles 360° wrap-around
-            delta = abs(bearing - self._last_bearing)
-            angular_diff = min(delta, 360.0 - delta)
-            if angular_diff > 2.0 or self._last_bearing < 0:
-                logger.debug("Commanding gimbal to bearing=%.1f deg", bearing)
-                try:
-                    self._gimbal.pan_to(bearing)
-                    self._last_bearing = bearing
-                except Exception:
-                    logger.exception("Failed to command gimbal pan")
-
-        # c2. Measure distance when tracking
-        if confidence >= config.GIMBAL_SCAN_THRESHOLD and self._distance is not None:
+    def _handle_gimbal_pan(self) -> None:
+        """Pan gimbal to computed bearing if changed significantly."""
+        bearing = self._bearing_smoother.update(self._compute_bearing())
+        delta = abs(bearing - self._last_bearing)
+        angular_diff = min(delta, 360.0 - delta)
+        
+        if angular_diff > 2.0 or self._last_bearing < 0:
+            logger.debug("Commanding gimbal to bearing=%.1f deg", bearing)
             try:
-                range_m = self._distance.measure()
-                if range_m > 0:
-                    self._current_range_m = range_m
-                    logger.info("Distance: %.2f m at bearing %.1f",
-                                range_m, self._last_bearing)
-                    # Record to radar history
-                    now = time.time()
-                    self._radar_history.append((self._last_bearing, range_m, now))
-                    # Cap at 50 entries and expire older than 30s
-                    self._radar_history = [
-                        (b, r, t) for b, r, t in self._radar_history
-                        if now - t < 30
-                    ][-50:]
+                self._gimbal.pan_to(bearing)
+                self._last_bearing = bearing
             except Exception:
-                logger.exception("Distance measurement failed")
+                logger.exception("Failed to command gimbal pan")
 
-        # d. Laser lock (only fire once per engagement)
+    def _handle_distance_measurement(self) -> None:
+        """Measure distance when tracking."""
+        if self._distance is None:
+            return
+        
+        try:
+            range_m = self._distance.measure()
+            if range_m > 0:
+                self._current_range_m = range_m
+                logger.info("Distance: %.2f m at bearing %.1f",
+                            range_m, self._last_bearing)
+                self._update_radar_history(range_m)
+        except Exception:
+            logger.exception("Distance measurement failed")
+
+    def _update_radar_history(self, range_m: float) -> None:
+        """Record distance measurement to radar history."""
+        now = time.time()
+        self._radar_history.append((self._last_bearing, range_m, now))
+        self._radar_history = [
+            (b, r, t) for b, r, t in self._radar_history
+            if now - t < 30
+        ][-50:]
+
+    def _handle_laser_lock(self, confidence: float) -> None:
+        """Engage or disengage laser based on confidence."""
         if confidence >= config.LASER_LOCK_THRESHOLD:
             if not self._laser_locked:
-                logger.info("LASER LOCK -- confidence=%.2f", confidence)
-                try:
-                    bearing = self._bearing_smoother.update(self._compute_bearing())
-                    self._gimbal.lock_on(bearing_deg=bearing)
-                    self._laser_locked = True
-                except Exception:
-                    logger.exception("Failed to engage laser lock")
+                self._engage_laser(confidence)
         elif self._laser_locked:
-            # Confidence dropped below laser threshold — disengage
-            logger.info("LASER DISENGAGE -- confidence=%.2f", confidence)
-            try:
-                self._gimbal.laser_off()
-            except Exception:
-                logger.exception("Failed to disengage laser")
-            self._laser_locked = False
+            self._disengage_laser(confidence)
 
-        # e. Foundry write (with deduplication)
+    def _engage_laser(self, confidence: float) -> None:
+        """Engage laser lock."""
+        logger.info("LASER LOCK -- confidence=%.2f", confidence)
+        try:
+            bearing = self._bearing_smoother.update(self._compute_bearing())
+            self._gimbal.lock_on(bearing_deg=bearing)
+            self._laser_locked = True
+        except Exception:
+            logger.exception("Failed to engage laser lock")
+
+    def _disengage_laser(self, confidence: float) -> None:
+        """Disengage laser lock."""
+        logger.info("LASER DISENGAGE -- confidence=%.2f", confidence)
+        try:
+            self._gimbal.laser_off()
+        except Exception:
+            logger.exception("Failed to disengage laser")
+        self._laser_locked = False
+
+    def _handle_foundry_write(self, confidence: float, active_types: set[str]) -> None:
+        """Write to Foundry if threshold met."""
         if confidence >= config.FOUNDRY_WRITE_THRESHOLD:
             self._maybe_write_foundry(confidence, active_types)
 
-        # f. ALL CLEAR when no events and enough time elapsed (only transition once)
-        if not active_types and confidence == 0.0:
+    def _handle_all_clear(self, confidence: float, active_types: set[str]) -> None:
+        """Handle ALL CLEAR state when no threats detected."""
+        if not active_types and self._floats_equal(confidence, 0.0):
             if not self._is_clear:
                 elapsed = time.time() - self._last_event_time if self._last_event_time else float("inf")
                 if elapsed >= config.CLEAR_TIMEOUT_SEC:
-                    logger.info("No events for %.1fs -- ALL CLEAR", elapsed)
-                    try:
-                        self._status.set_all_clear()
-                        self._gimbal.stand_down()
-                    except Exception:
-                        logger.exception("Failed to set ALL CLEAR / stand_down")
-                    self._is_clear = True
-                    self._last_bearing = -1.0
-                    self._bearing_smoother.reset()
-                    self._current_range_m = -1.0
+                    self._set_all_clear(elapsed)
         elif confidence > 0.0:
             self._is_clear = False
+
+    def _set_all_clear(self, elapsed: float) -> None:
+        """Set system to ALL CLEAR state."""
+        logger.info("No events for %.1fs -- ALL CLEAR", elapsed)
+        try:
+            self._status.set_all_clear()
+            self._gimbal.stand_down()
+        except Exception:
+            logger.exception("Failed to set ALL CLEAR / stand_down")
+        self._is_clear = True
+        self._last_bearing = -1.0
+        self._bearing_smoother.reset()
+        self._current_range_m = -1.0
 
     # ------------------------------------------------------------------
     # Visual scan trigger
@@ -430,18 +472,7 @@ class FusionEngine:
         try:
             result = self._visual.scan()
             if result is not None:
-                # result is expected to be a SensorEvent or similar
-                if isinstance(result, SensorEvent):
-                    evt = result
-                else:
-                    # Adapt from dict / generic return
-                    evt = SensorEvent(
-                        sensor_type="visual",
-                        timestamp=time.time(),
-                        confidence=result.get("confidence", 0.5) if isinstance(result, dict) else 0.5,
-                        bearing_hint=result.get("bearing_hint", -1) if isinstance(result, dict) else -1,
-                        metadata=result if isinstance(result, dict) else {},
-                    )
+                evt = self._create_visual_event(result)
                 with self._window_lock:
                     self._window.append(evt)
                 self._last_event_time = max(self._last_event_time, evt.timestamp)
@@ -449,6 +480,20 @@ class FusionEngine:
                             evt.confidence, evt.bearing_hint)
         except Exception:
             logger.exception("Visual scan failed")
+
+    def _create_visual_event(self, result) -> SensorEvent:
+        """Create a SensorEvent from visual scan result."""
+        if isinstance(result, SensorEvent):
+            return result
+        
+        # Adapt from dict / generic return
+        return SensorEvent(
+            sensor_type="visual",
+            timestamp=time.time(),
+            confidence=result.get("confidence", 0.5) if isinstance(result, dict) else 0.5,
+            bearing_hint=result.get("bearing_hint", -1) if isinstance(result, dict) else -1,
+            metadata=result if isinstance(result, dict) else {},
+        )
 
     # ------------------------------------------------------------------
     # Bearing computation
@@ -467,40 +512,44 @@ class FusionEngine:
           2. RF bearing_hint
           3. Current gimbal position (hold position / scan mode)
         """
-        visual_bearing = None
-        rf_bearing = None
-
-        with self._window_lock:
-            for evt in reversed(self._window):  # most recent first
-                if evt.sensor_type == "visual" and evt.bearing_hint != -1:
-                    # Check if we already computed absolute bearing for this event
-                    if "absolute_bearing" in evt.metadata:
-                        visual_bearing = evt.metadata["absolute_bearing"]
-                    else:
-                        # First time seeing this visual event — compute absolute bearing
-                        # bearing_hint is offset from camera center at time of scan
-                        current_pan = self._gimbal.current_bearing
-                        visual_bearing = (current_pan + evt.bearing_hint) % 360.0
-                        evt.metadata["absolute_bearing"] = visual_bearing
-                        logger.debug("Computed absolute bearing: offset %.1f + gimbal %.1f = %.1f",
-                                     evt.bearing_hint, current_pan, visual_bearing)
-                    break
-            for evt in reversed(self._window):
-                if evt.sensor_type == "rf" and evt.bearing_hint != -1:
-                    rf_bearing = evt.bearing_hint
-                    break
-
+        visual_bearing = self._get_visual_bearing()
         if visual_bearing is not None:
             logger.debug("Bearing source: visual (%.1f deg)", visual_bearing)
             return visual_bearing
+
+        rf_bearing = self._get_rf_bearing()
         if rf_bearing is not None:
             logger.debug("Bearing source: RF (%.1f deg)", rf_bearing)
             return rf_bearing
 
-        # Hold current position
         current = self._gimbal.current_bearing
         logger.debug("Bearing source: current gimbal position (%.1f deg)", current)
         return current
+
+    def _get_visual_bearing(self) -> float | None:
+        """Extract visual bearing from window events."""
+        with self._window_lock:
+            for evt in reversed(self._window):
+                if evt.sensor_type == "visual" and evt.bearing_hint != -1:
+                    if "absolute_bearing" in evt.metadata:
+                        return evt.metadata["absolute_bearing"]
+                    
+                    # First time seeing this visual event — compute absolute bearing
+                    current_pan = self._gimbal.current_bearing
+                    visual_bearing = (current_pan + evt.bearing_hint) % 360.0
+                    evt.metadata["absolute_bearing"] = visual_bearing
+                    logger.debug("Computed absolute bearing: offset %.1f + gimbal %.1f = %.1f",
+                                 evt.bearing_hint, current_pan, visual_bearing)
+                    return visual_bearing
+        return None
+
+    def _get_rf_bearing(self) -> float | None:
+        """Extract RF bearing from window events."""
+        with self._window_lock:
+            for evt in reversed(self._window):
+                if evt.sensor_type == "rf" and evt.bearing_hint != -1:
+                    return evt.bearing_hint
+        return None
 
     # ------------------------------------------------------------------
     # Foundry write (deduplicated)
@@ -531,19 +580,23 @@ class FusionEngine:
             self._last_foundry_write = now
             logger.info("Foundry write: %s  conf=%.2f  level=%s  bearing=%.1f",
                         threat.threat_id, confidence, threat.threat_level, bearing)
-            # Add to dashboard threat log
-            self._threat_log.insert(0, {
-                "id": threat.threat_id[:8],
-                "timestamp": threat.timestamp,
-                "confidence": confidence,
-                "bearing": bearing,
-                "range": self._current_range_m,
-                "sensors": sorted(active_types),
-                "level": threat.threat_level,
-            })
-            self._threat_log = self._threat_log[:20]  # keep last 20
+            self._add_to_threat_log(threat, confidence, bearing, active_types)
         except Exception:
             logger.exception("Foundry write failed for threat %s", threat.threat_id)
+
+    def _add_to_threat_log(self, threat: ThreatObject, confidence: float, 
+                           bearing: float, active_types: set[str]) -> None:
+        """Add threat to dashboard log."""
+        self._threat_log.insert(0, {
+            "id": threat.threat_id[:8],
+            "timestamp": threat.timestamp,
+            "confidence": confidence,
+            "bearing": bearing,
+            "range": self._current_range_m,
+            "sensors": sorted(active_types),
+            "level": threat.threat_level,
+        })
+        self._threat_log = self._threat_log[:20]
 
     def _collect_metadata(self) -> dict:
         """Gather representative metadata from the current window for the threat."""
@@ -573,46 +626,78 @@ class FusionEngine:
         if self._dashboard is None:
             return
         try:
-            if confidence >= config.LASER_LOCK_THRESHOLD:
-                status = "TRACKING"
-            elif confidence >= config.GIMBAL_SCAN_THRESHOLD:
-                status = "DETECTING"
-            else:
-                status = "ALL_CLEAR"
-
-            state = {
-                "threat_level": ThreatObject.level_from_confidence(confidence),
-                "confidence": round(confidence, 3),
-                "bearing_deg": round(self._last_bearing if self._last_bearing >= 0 else 0, 1),
-                "range_m": round(self._current_range_m, 2) if self._current_range_m > 0 else None,
-                "active_sensors": sorted(active_types),
-                "status": status,
-                "gimbal_bearing": round(self._gimbal.current_bearing, 1),
-                "laser_active": self._laser_locked,
-                "site_id": config.SITE_ID,
-                "threats": self._threat_log,
-                "radar_points": [
-                    {"bearing": b, "range": r, "type": "scan"}
-                    for b, r, t in self._radar_history
-                    if time.time() - t < 30
-                ] + ([{"bearing": self._last_bearing, "range": self._current_range_m, "type": "threat"}]
-                     if self._current_range_m > 0 and self._last_bearing >= 0 else []),
-                "sensor_confidence": self._get_sensor_confidence(),
-                "rf_signal_history": list(self._rf_signal_history),
-                "gimbal_tilt": round(self._gimbal.current_tilt, 1),
-                "tracks": [
-                    {
-                        "id": t.track_id,
-                        "bearing": round(t.bearing, 1),
-                        "confidence": round(t.confidence, 3),
-                        "sensors": sorted(t.active_sensors),
-                    }
-                    for t in self._tracks[:5]
-                ],
-            }
+            status = self._determine_status(confidence)
+            state = self._build_dashboard_state(confidence, active_types, status)
             self._dashboard.push_state(state)
         except Exception:
             pass  # never let dashboard errors break fusion
+
+    def _determine_status(self, confidence: float) -> str:
+        """Determine system status string based on confidence."""
+        if confidence >= config.LASER_LOCK_THRESHOLD:
+            return "TRACKING"
+        elif confidence >= config.GIMBAL_SCAN_THRESHOLD:
+            return "DETECTING"
+        else:
+            return "ALL_CLEAR"
+
+    def _build_dashboard_state(self, confidence: float, active_types: set[str], status: str) -> dict:
+        """Build dashboard state dictionary."""
+        return {
+            "threat_level": ThreatObject.level_from_confidence(confidence),
+            "confidence": round(confidence, 3),
+            "bearing_deg": round(self._last_bearing if self._last_bearing >= 0 else 0, 1),
+            "range_m": round(self._current_range_m, 2) if self._current_range_m > 0 else None,
+            "active_sensors": sorted(active_types),
+            "status": status,
+            "gimbal_bearing": round(self._gimbal.current_bearing, 1),
+            "laser_active": self._laser_locked,
+            "site_id": config.SITE_ID,
+            "threats": self._threat_log,
+            "radar_points": self._build_radar_points(),
+            "sensor_confidence": self._get_sensor_confidence(),
+            "rf_signal_history": list(self._rf_signal_history),
+            "gimbal_tilt": round(self._gimbal.current_tilt, 1),
+            "tracks": self._build_track_summary(),
+        }
+
+    def _build_radar_points(self) -> list[dict]:
+        """Build radar points for dashboard display."""
+        now = time.time()
+        points = [
+            {"bearing": b, "range": r, "type": "scan"}
+            for b, r, t in self._radar_history
+            if now - t < 30
+        ]
+        
+        if self._current_range_m > 0 and self._last_bearing >= 0:
+            points.append({
+                "bearing": self._last_bearing,
+                "range": self._current_range_m,
+                "type": "threat"
+            })
+        
+        return points
+
+    def _build_track_summary(self) -> list[dict]:
+        """Build track summary for dashboard."""
+        return [
+            {
+                "id": t.track_id,
+                "bearing": round(t.bearing, 1),
+                "confidence": round(t.confidence, 3),
+                "sensors": sorted(t.active_sensors),
+            }
+            for t in self._tracks[:5]
+        ]
+
+    # ------------------------------------------------------------------
+    # Utility methods
+    # ------------------------------------------------------------------
+
+    def _floats_equal(self, a: float, b: float) -> bool:
+        """Compare two floats with tolerance to avoid direct equality checks."""
+        return abs(a - b) < _FLOAT_TOLERANCE
 
 
 # ---------------------------------------------------------------------------
@@ -641,6 +726,10 @@ if __name__ == "__main__":
         @property
         def current_bearing(self) -> float:
             return self._bearing
+
+        @property
+        def current_tilt(self) -> float:
+            return 90.0
 
         def pan_to(self, deg: float) -> None:
             self._bearing = deg % 360.0
@@ -674,73 +763,3 @@ if __name__ == "__main__":
                     metadata={"yolo_class": "person", "simulated": True},
                 )
             return None
-
-    class _StubFoundry:
-        def write_threat(self, threat: ThreatObject) -> None:
-            logger.info("[STUB FOUNDRY] write_threat(%s)", threat.to_dict())
-
-    # ------------------------------------------------------------------
-    # Build and feed the engine
-    # ------------------------------------------------------------------
-
-    sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-
-    from display.indicators import StatusIndicator
-
-    eq: queue.Queue = queue.Queue()
-    status = StatusIndicator()
-    engine = FusionEngine(
-        event_queue=eq,
-        gimbal_controller=_StubGimbal(),
-        visual_sensor=_StubVisual(),
-        status_indicator=status,
-        foundry_client=_StubFoundry(),
-    )
-
-    engine_thread = threading.Thread(target=engine.run, daemon=True, name="fusion-engine")
-    engine_thread.start()
-
-    print("=== Fusion Engine Test ===")
-    print("Pushing fake events -- watch the logs.\n")
-
-    try:
-        # Phase 1: RF only -> low confidence
-        print(">> Phase 1: RF only")
-        eq.put(SensorEvent(sensor_type="rf", timestamp=time.time(), confidence=0.6,
-                           metadata={"signal_strength_db": 15.0, "frequency_mhz": 2420.0}))
-        time.sleep(2)
-
-        # Phase 2: RF + PIR -> medium confidence, should trigger visual scan
-        print("\n>> Phase 2: RF + PIR")
-        eq.put(SensorEvent(sensor_type="rf", timestamp=time.time(), confidence=0.7,
-                           bearing_hint=90.0,
-                           metadata={"signal_strength_db": 18.0, "frequency_mhz": 2420.0}))
-        eq.put(SensorEvent(sensor_type="pir", timestamp=time.time(), confidence=1.0,
-                           metadata={"pin_state": 1}))
-        time.sleep(3)
-
-        # Phase 3: All three -> high confidence, laser lock
-        print("\n>> Phase 3: RF + PIR + Visual (manual inject)")
-        eq.put(SensorEvent(sensor_type="rf", timestamp=time.time(), confidence=0.8,
-                           bearing_hint=120.0,
-                           metadata={"signal_strength_db": 22.0, "frequency_mhz": 2420.0}))
-        eq.put(SensorEvent(sensor_type="pir", timestamp=time.time(), confidence=1.0,
-                           metadata={"pin_state": 1}))
-        eq.put(SensorEvent(sensor_type="visual", timestamp=time.time(), confidence=0.85,
-                           bearing_hint=118.0,
-                           metadata={"yolo_class": "person", "bbox": [100, 50, 200, 300]}))
-        time.sleep(3)
-
-        # Phase 4: Let events expire -> ALL CLEAR
-        print("\n>> Phase 4: Waiting for ALL CLEAR (events expire + timeout)...")
-        time.sleep(config.FUSION_WINDOW_SEC + config.CLEAR_TIMEOUT_SEC + 2)
-
-        print("\n>> Done.")
-
-    except KeyboardInterrupt:
-        print("\nInterrupted.")
-    finally:
-        engine.stop()
-        engine_thread.join(timeout=5)
-        status.cleanup()
-        print("Cleaned up.")

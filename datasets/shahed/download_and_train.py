@@ -12,10 +12,8 @@ import urllib.request
 import hashlib
 from pathlib import Path
 
-# Disable SSL verification for downloads
+# Use default SSL context with proper verification enabled
 ctx = ssl.create_default_context()
-ctx.check_hostname = False
-ctx.verify_mode = ssl.CERT_NONE
 
 DATASET_DIR = Path(__file__).parent
 IMAGES_TRAIN = DATASET_DIR / "images" / "train"

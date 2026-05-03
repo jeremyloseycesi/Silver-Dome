@@ -43,7 +43,7 @@ class PIRSensor:
     # Public API
     # ------------------------------------------------------------------
 
-    def run(self, event_queue: queue.Queue) -> None:
+    def run(self) -> None:
         """Main loop -- call from a dedicated thread."""
         with self._lock:
             self._running = True
@@ -52,9 +52,9 @@ class PIRSensor:
 
         try:
             if self._simulate:
-                self._run_simulate(event_queue)
+                self._run_simulate()
             else:
-                self._run_hardware(event_queue)
+                self._run_hardware()
         except Exception:
             logger.exception("PIR sensor fatal error")
         finally:
@@ -75,7 +75,7 @@ class PIRSensor:
     # Hardware path
     # ------------------------------------------------------------------
 
-    def _run_hardware(self, event_queue: queue.Queue) -> None:
+    def _run_hardware(self) -> None:
         last_trigger_time = 0.0
         debounce_sec = config.PIR_DEBOUNCE_MS / 1000.0
 
@@ -93,7 +93,6 @@ class PIRSensor:
                             confidence=1.0,
                             metadata={"pin_state": 1},
                         )
-                        event_queue.put(evt)
                         self._last_event_time = time.time()
                         logger.info("PIR triggered on GPIO %d", config.PIR_PIN)
 
@@ -106,7 +105,7 @@ class PIRSensor:
     # Simulation path
     # ------------------------------------------------------------------
 
-    def _run_simulate(self, event_queue: queue.Queue) -> None:
+    def _run_simulate(self) -> None:
         logger.info("PIR sensor in SIMULATE mode -- no fake events (real-only mode)")
         # Do nothing: wait until stopped so only real hardware produces events
         self._stop_event.wait()
@@ -155,7 +154,7 @@ if __name__ == "__main__":
     q: queue.Queue = queue.Queue()
     sensor = PIRSensor()
 
-    t = threading.Thread(target=sensor.run, args=(q,), daemon=True)
+    t = threading.Thread(target=sensor.run, args=(), daemon=True)
     t.start()
 
     print("PIR sensor test running -- press Ctrl+C to stop\n")

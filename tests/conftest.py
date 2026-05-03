@@ -37,15 +37,25 @@ def stub_gimbal():
         def pan_to(self, deg):
             self._bearing = deg % 360.0
 
-        def laser_on(self): pass
-        def laser_off(self): pass
+        def laser_on(self):
+            # Stub implementation - no hardware interaction needed in tests
+            pass
+
+        def laser_off(self):
+            # Stub implementation - no hardware interaction needed in tests
+            pass
 
         def lock_on(self, bearing_deg=0.0, tilt_deg=90.0):
             self._bearing = bearing_deg % 360.0
             self._tilt_angle = tilt_deg
 
-        def stand_down(self): pass
-        def home(self): pass
+        def stand_down(self):
+            # Stub implementation - no hardware interaction needed in tests
+            pass
+
+        def home(self):
+            # Stub implementation - no hardware interaction needed in tests
+            pass
     return StubGimbal()
 
 
@@ -54,7 +64,9 @@ def stub_visual():
     class StubVisual:
         def scan(self):
             return None
-        def release(self): pass
+        def release(self):
+            # Stub implementation - no hardware interaction needed in tests
+            pass
         def status(self):
             return {"name": "visual", "simulate": True}
     return StubVisual()

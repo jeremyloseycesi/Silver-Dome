@@ -107,7 +107,7 @@ class RFSensor:
         """Average several PSD scans to establish baseline noise floor."""
         logger.info("Calibrating RF noise floor (%d scans)...", _CALIBRATION_SCANS)
         accumulator = np.zeros(config.RF_NUM_SAMPLES)
-        for i in range(_CALIBRATION_SCANS):
+        for _ in range(_CALIBRATION_SCANS):
             psd = self._capture_psd()
             accumulator += psd
             time.sleep(0.05)

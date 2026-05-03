@@ -17,8 +17,8 @@ def test_sensor_event_with_metadata():
         bearing_hint=45.0,
         metadata={"signal_strength_db": 15.0},
     )
-    assert evt.bearing_hint == 45.0
-    assert evt.metadata["signal_strength_db"] == 15.0
+    assert abs(evt.bearing_hint - 45.0) < 1e-9
+    assert abs(evt.metadata["signal_strength_db"] - 15.0) < 1e-9
 
 
 def test_threat_object_to_dict():
@@ -31,8 +31,8 @@ def test_threat_object_to_dict():
         status="TRACKING",
     )
     d = t.to_dict()
-    assert d["confidence"] == 0.85
-    assert d["bearingDeg"] == 120.0
+    assert abs(d["confidence"] - 0.85) < 1e-9
+    assert abs(d["bearingDeg"] - 120.0) < 1e-9
     assert d["activeSensors"] == ["rf", "pir"]
     assert d["threatLevel"] == "HIGH"
     assert d["siteId"] == "FOB-ALPHA"
