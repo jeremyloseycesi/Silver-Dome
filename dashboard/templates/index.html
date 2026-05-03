@@ -667,6 +667,51 @@ html, body {
       color: var(--danger);
       text-shadow: 0 0 10px rgba(205, 66, 70, 0.8);
     }
+
+    /* ---- Sensor Network ---- */
+    .node-list { display: flex; flex-direction: column; gap: 3px; }
+    .node-item {
+      display: flex; align-items: center; gap: 8px;
+      padding: 4px 8px; background: var(--bg-card);
+      border: 1px solid var(--border); border-radius: 3px;
+      font-family: var(--mono); font-size: 10px;
+    }
+    .node-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+    .node-dot.online { background: var(--success); }
+    .node-dot.sim { background: var(--primary); }
+    .node-name { color: var(--text); font-weight: 600; flex: 1; }
+    .node-type { color: var(--text-dim); font-size: 9px; }
+    .node-status { color: var(--text-dim); font-size: 9px; margin-left: auto; }
+
+    /* Map node markers */
+    .map-node {
+      width: 20px; height: 20px; border-radius: 50%;
+      border: 2px solid var(--primary);
+      background: rgba(45, 114, 210, 0.3);
+      cursor: grab;
+      transition: box-shadow 0.3s;
+    }
+    .map-node:hover { box-shadow: 0 0 8px rgba(45, 114, 210, 0.5); }
+    .map-node.primary {
+      border-color: var(--success);
+      background: rgba(35, 133, 81, 0.3);
+    }
+    .map-node-label {
+      font-family: var(--mono) !important;
+      font-size: 9px !important; font-weight: 600 !important;
+      color: #fff !important; white-space: nowrap;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.9);
+      background: rgba(0,0,0,0.6) !important;
+      padding: 2px 6px !important; border-radius: 2px !important;
+      border: none !important; box-shadow: none !important;
+    }
+    .map-node-label::before { display: none !important; }
+    .map-building {
+      font-family: var(--mono);
+      font-size: 10px; font-weight: 700;
+      color: #fff; white-space: nowrap;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.9);
+    }
 </style>
 </head>
 <body>
@@ -809,6 +854,15 @@ html, body {
           </div>
         </div>
       </div>
+    </div>
+
+    <!-- Sensor Network -->
+    <div class="sidebar-section">
+      <div class="section-header">
+        <span class="section-title">Sensor Network</span>
+        <span class="section-badge" id="nodeCount">5 nodes</span>
+      </div>
+      <div id="nodeList" class="node-list"></div>
     </div>
 
     <!-- Detection Feed -->
@@ -971,6 +1025,109 @@ html, body {
   /* ================================================================
      LEAFLET MAP
      ================================================================ */
+  /* ================================================================
+     PERIMETER DEFENSE NETWORK
+     ================================================================ */
+  var NODES = [
+    { id: "NODE-01", name: "Laptop (Primary)", type: "EO/IR/Audio", lat: SITE_LAT + 0.00035, lng: SITE_LNG - 0.00045, primary: true },
+    { id: "NODE-02", name: "Unit Alpha",       type: "Acoustic",    lat: SITE_LAT + 0.00055, lng: SITE_LNG + 0.00050 },
+    { id: "NODE-03", name: "Unit Bravo",       type: "Acoustic",    lat: SITE_LAT - 0.00050, lng: SITE_LNG + 0.00055 },
+    { id: "NODE-04", name: "Unit Charlie",     type: "Acoustic",    lat: SITE_LAT - 0.00055, lng: SITE_LNG - 0.00040 },
+    { id: "NODE-05", name: "Unit Delta",       type: "Acoustic/RF", lat: SITE_LAT + 0.00010, lng: SITE_LNG + 0.00075 }
+  ];
+
+  // Building polygon (approximate rectangle around Shack15)
+  var BUILDING = [
+    [SITE_LAT + 0.00015, SITE_LNG - 0.00020],
+    [SITE_LAT + 0.00015, SITE_LNG + 0.00020],
+    [SITE_LAT - 0.00015, SITE_LNG + 0.00020],
+    [SITE_LAT - 0.00015, SITE_LNG - 0.00020]
+  ];
+
+  var nodeMarkers = [];
+  var coveragePolygon = null;
+  var buildingPolygon = null;
+  var connectionLines = [];
+
+  function updateCoveragePolygon() {
+    if (!map) return;
+    // Build convex hull from node positions
+    var points = [];
+    for (var i = 0; i < nodeMarkers.length; i++) {
+      var ll = nodeMarkers[i].getLatLng();
+      points.push([ll.lat, ll.lng]);
+    }
+    if (points.length < 3) return;
+
+    // Simple convex hull (gift wrapping)
+    var hull = convexHull(points);
+
+    if (coveragePolygon) {
+      coveragePolygon.setLatLngs(hull);
+    } else {
+      coveragePolygon = L.polygon(hull, {
+        color: "rgba(45, 114, 210, 0.4)",
+        fillColor: "rgba(45, 114, 210, 0.08)",
+        weight: 1,
+        dashArray: "6,4"
+      }).addTo(map);
+    }
+
+    // Update connection lines from each node to building center
+    for (var j = 0; j < connectionLines.length; j++) {
+      map.removeLayer(connectionLines[j]);
+    }
+    connectionLines = [];
+    for (var k = 0; k < nodeMarkers.length; k++) {
+      var nl = nodeMarkers[k].getLatLng();
+      var line = L.polyline([[nl.lat, nl.lng], [SITE_LAT, SITE_LNG]], {
+        color: "rgba(45, 114, 210, 0.15)",
+        weight: 1,
+        dashArray: "3,5"
+      }).addTo(map);
+      connectionLines.push(line);
+    }
+  }
+
+  function convexHull(points) {
+    points = points.slice().sort(function(a, b) { return a[0] - b[0] || a[1] - b[1]; });
+    if (points.length <= 2) return points;
+    var lower = [];
+    for (var i = 0; i < points.length; i++) {
+      while (lower.length >= 2 && cross(lower[lower.length-2], lower[lower.length-1], points[i]) <= 0) lower.pop();
+      lower.push(points[i]);
+    }
+    var upper = [];
+    for (var j = points.length - 1; j >= 0; j--) {
+      while (upper.length >= 2 && cross(upper[upper.length-2], upper[upper.length-1], points[j]) <= 0) upper.pop();
+      upper.push(points[j]);
+    }
+    upper.pop(); lower.pop();
+    return lower.concat(upper);
+  }
+
+  function cross(o, a, b) {
+    return (a[0]-o[0])*(b[1]-o[1]) - (a[1]-o[1])*(b[0]-o[0]);
+  }
+
+  function renderNodeList() {
+    var el = document.getElementById("nodeList");
+    if (!el) return;
+    var html = "";
+    for (var i = 0; i < NODES.length; i++) {
+      var n = NODES[i];
+      var dotClass = n.primary ? "online" : "sim";
+      var statusText = n.primary ? "LIVE" : "SIM";
+      html += '<div class="node-item">'
+            + '<div class="node-dot ' + dotClass + '"></div>'
+            + '<span class="node-name">' + n.id + '</span>'
+            + '<span class="node-type">' + n.type + '</span>'
+            + '<span class="node-status">' + statusText + '</span>'
+            + '</div>';
+    }
+    el.innerHTML = html;
+  }
+
   function initMap() {
     if (typeof L === "undefined") {
       setTimeout(initMap, 200);
@@ -979,7 +1136,7 @@ html, body {
 
     map = L.map("mapContainer", {
       center: [SITE_LAT, SITE_LNG],
-      zoom: 17,
+      zoom: 18,
       zoomControl: true,
       attributionControl: true
     });
@@ -989,23 +1146,64 @@ html, body {
       maxZoom: 19
     }).addTo(map);
 
-    // Site marker
+    // Building polygon
+    buildingPolygon = L.polygon(BUILDING, {
+      color: "rgba(255, 255, 255, 0.5)",
+      fillColor: "rgba(255, 255, 255, 0.08)",
+      weight: 2
+    }).addTo(map);
+
+    // Building label
+    L.marker([SITE_LAT, SITE_LNG], {
+      icon: L.divIcon({
+        className: "map-building",
+        html: "SHACK 15",
+        iconSize: [60, 14],
+        iconAnchor: [30, 7]
+      })
+    }).addTo(map);
+
+    // Sensor nodes (draggable)
+    for (var i = 0; i < NODES.length; i++) {
+      (function(node, idx) {
+        var markerClass = node.primary ? "map-node primary" : "map-node";
+        var marker = L.marker([node.lat, node.lng], {
+          draggable: true,
+          icon: L.divIcon({
+            className: "",
+            html: '<div class="' + markerClass + '"></div>',
+            iconSize: [20, 20],
+            iconAnchor: [10, 10]
+          })
+        }).addTo(map);
+
+        // Permanent tooltip as label
+        marker.bindTooltip(node.id + " <span style='opacity:0.5;font-size:8px'>" + node.type + "</span>", {
+          permanent: true,
+          direction: "right",
+          offset: [12, 0],
+          className: "map-node-label"
+        });
+
+        marker.on("drag", function() { updateCoveragePolygon(); });
+        marker.on("dragend", function() { updateCoveragePolygon(); });
+        nodeMarkers.push(marker);
+      })(NODES[i], i);
+    }
+
+    // Draw initial coverage
+    updateCoveragePolygon();
+
+    // Render sidebar node list
+    renderNodeList();
+
+    // Site center marker (small)
     siteMarker = L.marker([SITE_LAT, SITE_LNG], {
       icon: L.divIcon({
         className: "",
         html: '<div class="site-marker"></div>',
-        iconSize: [18, 18],
-        iconAnchor: [9, 9]
-      })
-    }).addTo(map);
-
-    // Site label
-    L.marker([SITE_LAT, SITE_LNG], {
-      icon: L.divIcon({
-        className: "site-label-div",
-        html: "SHACK 15",
-        iconSize: [55, 14],
-        iconAnchor: [-6, 6]
+        iconSize: [14, 14],
+        iconAnchor: [7, 7]
       })
     }).addTo(map);
 
