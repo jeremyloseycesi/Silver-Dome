@@ -1728,17 +1728,11 @@ html, body {
   function connectSocket() {
     if (typeof io === "undefined") {
       var script = document.createElement("script");
-      script.src = "/socket.io/socket.io.js";
+      script.src = "https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js";
       script.onload = function() { initSocket(); };
       script.onerror = function() {
-        var cdn = document.createElement("script");
-        cdn.src = "https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js";
-        cdn.onload = function() { initSocket(); };
-        cdn.onerror = function() {
-          connLabel.textContent = "NO SOCKET.IO";
-          setTimeout(connectSocket, 5000);
-        };
-        document.head.appendChild(cdn);
+        connLabel.textContent = "NO SOCKET.IO";
+        setTimeout(connectSocket, 5000);
       };
       document.head.appendChild(script);
     } else {
