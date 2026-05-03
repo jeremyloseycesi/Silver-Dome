@@ -19,8 +19,11 @@ logger = logging.getLogger(__name__)
 _GPIO_AVAILABLE = False
 try:
     import RPi.GPIO as GPIO
+    # Pi 5 imports fine but crashes at runtime — probe early
+    GPIO.setmode(GPIO.BCM)
+    GPIO.setwarnings(False)
     _GPIO_AVAILABLE = True
-except ImportError:
+except (ImportError, RuntimeError):
     GPIO = None
 
 
@@ -58,8 +61,6 @@ class GimbalController:
         if self._sim:
             logger.info("[SIM] GPIO.setmode(BCM) + pin setup skipped")
             return
-        GPIO.setmode(GPIO.BCM)
-        GPIO.setwarnings(False)
         GPIO.setup(config.STEPPER_STEP_PIN, GPIO.OUT, initial=GPIO.LOW)
         GPIO.setup(config.STEPPER_DIR_PIN, GPIO.OUT, initial=GPIO.LOW)
         GPIO.setup(config.STEPPER_ENABLE_PIN, GPIO.OUT, initial=GPIO.HIGH)

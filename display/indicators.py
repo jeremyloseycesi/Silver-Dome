@@ -21,8 +21,10 @@ import config  # noqa: E402
 _GPIO_AVAILABLE = False
 try:
     import RPi.GPIO as GPIO  # type: ignore
+    GPIO.setmode(GPIO.BCM)
+    GPIO.setwarnings(False)
     _GPIO_AVAILABLE = True
-except ImportError:
+except (ImportError, RuntimeError):
     GPIO = None  # type: ignore
 
 
@@ -45,8 +47,6 @@ class StatusIndicator:
         self._red = config.LED_RED_PIN
 
         if not self._sim:
-            GPIO.setwarnings(False)
-            GPIO.setmode(GPIO.BCM)
             for pin in (self._green, self._amber, self._red):
                 GPIO.setup(pin, GPIO.OUT, initial=GPIO.LOW)
 
