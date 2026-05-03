@@ -98,6 +98,11 @@ class GimbalController:
         with self._lock:
             return (self._step_pos * self._deg_per_step) % 360.0
 
+    @property
+    def current_tilt(self) -> float:
+        """Current tilt position in degrees (0-180)."""
+        return self._tilt_angle
+
     # ------------------------------------------------------------------
     # Pan (stepper)
     # ------------------------------------------------------------------
@@ -134,11 +139,21 @@ class GimbalController:
                     logger.info("[SIM] DIR=%s", "CW" if direction > 0 else "CCW")
 
                 self._enable_stepper()
-                for _ in range(abs_steps):
-                    self._step_once()
-                self._disable_stepper()
-
-                self._step_pos += steps
+                deadline = time.time() + config.GIMBAL_PAN_TIMEOUT_SEC
+                completed = 0
+                try:
+                    for _ in range(abs_steps):
+                        if time.time() > deadline:
+                            logger.error(
+                                "pan_to TIMEOUT after %d/%d steps (%.1fs limit)",
+                                completed, abs_steps, config.GIMBAL_PAN_TIMEOUT_SEC,
+                            )
+                            break
+                        self._step_once()
+                        completed += 1
+                finally:
+                    self._disable_stepper()
+                    self._step_pos += direction * completed
             except Exception:
                 logger.exception("GPIO error during pan")
 

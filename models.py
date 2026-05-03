@@ -57,3 +57,15 @@ class ThreatObject:
         elif confidence >= 0.60:
             return "MEDIUM"
         return "LOW"
+
+
+@dataclass
+class ThreatTrack:
+    """A cluster of correlated sensor events around a common bearing."""
+    track_id: str = field(default_factory=lambda: str(uuid.uuid4())[:8])
+    bearing: float = 0.0
+    events: list = field(default_factory=list)
+    confidence: float = 0.0
+    last_update: float = 0.0
+    active_sensors: set = field(default_factory=set)
+    range_m: float = -1.0

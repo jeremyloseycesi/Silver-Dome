@@ -41,6 +41,7 @@ LED_RED_PIN = 13
 # ---------------------------------------------------------------------------
 STEPPER_STEPS_PER_REV = 200       # 1.8 degrees per step
 STEPPER_STEP_DELAY = 0.002        # seconds between pulses (500 Hz)
+GIMBAL_PAN_TIMEOUT_SEC = 5.0      # max time for a single pan_to() call
 STEPPER_DEGREES_PER_STEP = 360.0 / STEPPER_STEPS_PER_REV  # 1.8
 
 # ---------------------------------------------------------------------------
@@ -112,6 +113,9 @@ LASER_LOCK_THRESHOLD = 0.85      # laser on above this
 
 # Clear timeout — how long after last detection to return to ALL CLEAR
 CLEAR_TIMEOUT_SEC = 10.0
+
+# Bearing smoothing (exponential moving average)
+BEARING_FILTER_ALPHA = 0.3  # 0=max smoothing, 1=no filtering
 
 # ---------------------------------------------------------------------------
 # Palantir Foundry

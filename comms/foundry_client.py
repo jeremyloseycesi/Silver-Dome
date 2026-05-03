@@ -49,6 +49,15 @@ class FoundryClient:
         if not self.ontology_id:
             logger.warning("FOUNDRY_ONTOLOGY_ID is empty")
 
+    def status(self) -> dict:
+        return {
+            "name": "foundry",
+            "simulate": self.simulate,
+            "has_token": bool(self.token),
+            "has_ontology_id": bool(self.ontology_id),
+            "base_url": self.base_url,
+        }
+
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------

@@ -176,6 +176,33 @@ def _bootstrap_system(simulate: bool, site_id: str | None):
         dashboard=dashboard,
     )
 
+    # --- Pre-flight health check ---
+    _log = logging.getLogger("silver-dome")
+    _log.info("=" * 60)
+    _log.info("  PRE-FLIGHT HEALTH CHECK")
+    _log.info("=" * 60)
+    _preflight_components = {
+        "rf": rf, "pir": pir, "visual": visual, "distance": distance,
+        "gimbal": gimbal, "indicators": indicators, "foundry": foundry,
+    }
+    for _name, _comp in _preflight_components.items():
+        try:
+            if hasattr(_comp, "status"):
+                _st = _comp.status()
+                _sim = _st.get("simulate", _st.get("sim", False))
+                _hw = _st.get("hardware", "")
+                _log.info("%-15s %-10s %s", _name, "SIM" if _sim else "OK", _hw)
+            else:
+                _log.info("%-15s %-10s", _name, "NO STATUS")
+        except Exception as _e:
+            _log.error("%-15s %-10s %s", _name, "FAIL", _e)
+    _log.info("=" * 60)
+
+    # Register components for /api/status
+    for _name, _comp in _preflight_components.items():
+        dashboard.register_component(_name, _comp)
+    dashboard.register_component("fusion", fusion)
+
     # Always start the fusion engine
     threads = []
     fusion_thread = threading.Thread(target=fusion.run, name="fusion-engine", daemon=True)

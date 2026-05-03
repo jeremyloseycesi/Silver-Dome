@@ -39,6 +39,38 @@ def setup_logging():
     )
 
 
+def preflight_check(components: dict, log: logging.Logger) -> None:
+    """Run status() on each component and print a summary table."""
+    log.info("=" * 60)
+    log.info("  PRE-FLIGHT HEALTH CHECK")
+    log.info("=" * 60)
+
+    results = []
+    for name, comp in components.items():
+        try:
+            if hasattr(comp, "status"):
+                st = comp.status()
+                sim = st.get("simulate", st.get("sim", False))
+                hw = st.get("hardware", "")
+                results.append((name, "SIM" if sim else "OK", hw))
+            else:
+                results.append((name, "NO STATUS", ""))
+        except Exception as e:
+            log.error("Preflight FAIL for %s: %s", name, e)
+            results.append((name, "FAIL", str(e)))
+
+    if not config.FOUNDRY_TOKEN:
+        log.warning("FOUNDRY_TOKEN not set -- Foundry writes will be queued locally")
+    if not config.FOUNDRY_ONTOLOGY_ID:
+        log.warning("FOUNDRY_ONTOLOGY_ID not set -- configure via foundry_setup.py")
+
+    log.info("%-15s %-10s %s", "COMPONENT", "STATUS", "HARDWARE")
+    log.info("-" * 60)
+    for name, status, hw in results:
+        log.info("%-15s %-10s %s", name, status, hw)
+    log.info("=" * 60)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Silver Dome — Drone Early-Warning System")
     parser.add_argument("--simulate", action="store_true", help="Run in simulation mode")
@@ -95,6 +127,12 @@ def main():
         dashboard=dashboard,
     )
 
+    # --- Pre-flight health check ---
+    preflight_check({
+        "rf": rf, "pir": pir, "visual": visual, "distance": distance,
+        "gimbal": gimbal, "indicators": indicators, "foundry": foundry,
+    }, log)
+
     # --- Register components for /api/status health endpoint ---
     dashboard.register_component("rf", rf)
     dashboard.register_component("pir", pir)
@@ -102,6 +140,7 @@ def main():
     dashboard.register_component("distance", distance)
     dashboard.register_component("gimbal", gimbal)
     dashboard.register_component("indicators", indicators)
+    dashboard.register_component("foundry", foundry)
     dashboard.register_component("fusion", fusion)
 
     # --- Start threads ---
