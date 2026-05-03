@@ -1066,9 +1066,10 @@ html, body {
       coveragePolygon.setLatLngs(hull);
     } else {
       coveragePolygon = L.polygon(hull, {
-        color: "rgba(45, 114, 210, 0.4)",
-        fillColor: "rgba(45, 114, 210, 0.08)",
-        weight: 1,
+        color: "rgba(45, 114, 210, 0.6)",
+        fillColor: "rgba(45, 114, 210, 0.18)",
+        fillOpacity: 0.18,
+        weight: 2,
         dashArray: "6,4"
       }).addTo(map);
     }
@@ -1157,9 +1158,9 @@ html, body {
     L.marker([SITE_LAT, SITE_LNG], {
       icon: L.divIcon({
         className: "map-building",
-        html: "SHACK 15",
-        iconSize: [60, 14],
-        iconAnchor: [30, 7]
+        html: '<div style="text-align:center;line-height:1.4">SHACK 15<br><span style="font-size:7px;font-weight:400;opacity:0.6;letter-spacing:1px">PROTECTED ZONE</span></div>',
+        iconSize: [80, 28],
+        iconAnchor: [40, 14]
       })
     }).addTo(map);
 
