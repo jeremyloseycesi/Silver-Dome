@@ -898,7 +898,7 @@ html, body {
   <div class="map-area">
     <div id="mapContainer"></div>
     <div class="map-overlay" id="mapOverlay">
-      25.1174&deg;N, 51.3150&deg;E &nbsp; <span class="map-overlay-val" id="mapOverlayStatus">ALL CLEAR</span>
+      25.1186&deg;N, 51.3186&deg;E &nbsp; <span class="map-overlay-val" id="mapOverlayStatus">ALL CLEAR</span>
     </div>
     <!-- Camera PiP -->
     <div class="camera-pip" id="cameraPip">
@@ -933,8 +933,8 @@ html, body {
   var MAX_FEED    = 40;
   var MAX_RANGE   = 5;
   var SWEEP_SPEED = 30;
-  var SITE_LAT    = 25.1174;
-  var SITE_LNG    = 51.3150;
+  var SITE_LAT    = 25.1186;
+  var SITE_LNG    = 51.3186;
   var MAP_SCALE   = 200;
 
   var COL_BG       = "#1c2127";
@@ -1045,27 +1045,27 @@ html, body {
      PERIMETER DEFENSE NETWORK
      ================================================================ */
   var NODES = [
-    // Hardware nodes (perimeter)
-    { id: "NODE-01", name: "Laptop (Primary)", type: "EO/IR/Audio", lat: SITE_LAT + 0.00035, lng: SITE_LNG - 0.00045, primary: true, kind: "hw" },
-    { id: "NODE-02", name: "Unit Alpha",       type: "Acoustic",    lat: SITE_LAT + 0.00055, lng: SITE_LNG + 0.00050, kind: "hw" },
-    { id: "NODE-03", name: "Unit Bravo",       type: "Acoustic",    lat: SITE_LAT - 0.00050, lng: SITE_LNG + 0.00055, kind: "hw" },
-    { id: "NODE-04", name: "Unit Charlie",     type: "Acoustic",    lat: SITE_LAT - 0.00055, lng: SITE_LNG - 0.00040, kind: "hw" },
-    { id: "NODE-05", name: "Unit Delta",       type: "Acoustic/RF", lat: SITE_LAT + 0.00010, lng: SITE_LNG + 0.00075, kind: "hw" },
-    // Phone mesh nodes (soldiers on base)
-    { id: "PH-01", name: "Sgt. Torres",  type: "Phone Mic", lat: SITE_LAT + 0.00008, lng: SITE_LNG - 0.00008, kind: "phone" },
-    { id: "PH-02", name: "Cpl. Reyes",   type: "Phone Mic", lat: SITE_LAT - 0.00005, lng: SITE_LNG + 0.00012, kind: "phone" },
-    { id: "PH-03", name: "Pvt. Kim",     type: "Phone Mic", lat: SITE_LAT + 0.00020, lng: SITE_LNG + 0.00015, kind: "phone" },
-    { id: "PH-04", name: "Sgt. Okafor",  type: "Phone Mic", lat: SITE_LAT - 0.00018, lng: SITE_LNG - 0.00015, kind: "phone" },
-    { id: "PH-05", name: "Lt. Park",     type: "Phone Mic", lat: SITE_LAT + 0.00002, lng: SITE_LNG + 0.00003, kind: "phone" },
-    { id: "PH-06", name: "Cpl. Davis",   type: "Phone Mic", lat: SITE_LAT - 0.00010, lng: SITE_LNG - 0.00002, kind: "phone" }
+    // Hardware nodes (perimeter — spread across base)
+    { id: "NODE-01", name: "Laptop (Primary)", type: "EO/IR/Audio", lat: SITE_LAT + 0.012, lng: SITE_LNG - 0.008,  primary: true, kind: "hw" },
+    { id: "NODE-02", name: "Unit Alpha",       type: "Acoustic",    lat: SITE_LAT + 0.014, lng: SITE_LNG + 0.015,  kind: "hw" },
+    { id: "NODE-03", name: "Unit Bravo",       type: "Acoustic",    lat: SITE_LAT - 0.013, lng: SITE_LNG + 0.018,  kind: "hw" },
+    { id: "NODE-04", name: "Unit Charlie",     type: "Acoustic",    lat: SITE_LAT - 0.015, lng: SITE_LNG - 0.012,  kind: "hw" },
+    { id: "NODE-05", name: "Unit Delta",       type: "Acoustic/RF", lat: SITE_LAT + 0.002, lng: SITE_LNG + 0.022,  kind: "hw" },
+    // Phone mesh nodes (soldiers across the base)
+    { id: "PH-01", name: "Sgt. Torres",  type: "Phone Mic", lat: SITE_LAT + 0.005,  lng: SITE_LNG - 0.003,  kind: "phone" },
+    { id: "PH-02", name: "Cpl. Reyes",   type: "Phone Mic", lat: SITE_LAT - 0.004,  lng: SITE_LNG + 0.007,  kind: "phone" },
+    { id: "PH-03", name: "Pvt. Kim",     type: "Phone Mic", lat: SITE_LAT + 0.008,  lng: SITE_LNG + 0.005,  kind: "phone" },
+    { id: "PH-04", name: "Sgt. Okafor",  type: "Phone Mic", lat: SITE_LAT - 0.007,  lng: SITE_LNG - 0.005,  kind: "phone" },
+    { id: "PH-05", name: "Lt. Park",     type: "Phone Mic", lat: SITE_LAT + 0.001,  lng: SITE_LNG + 0.002,  kind: "phone" },
+    { id: "PH-06", name: "Cpl. Davis",   type: "Phone Mic", lat: SITE_LAT - 0.002,  lng: SITE_LNG - 0.001,  kind: "phone" }
   ];
 
-  // Building polygon (approximate rectangle around Shack15)
+  // Base compound polygon (main ops area)
   var BUILDING = [
-    [SITE_LAT + 0.00015, SITE_LNG - 0.00020],
-    [SITE_LAT + 0.00015, SITE_LNG + 0.00020],
-    [SITE_LAT - 0.00015, SITE_LNG + 0.00020],
-    [SITE_LAT - 0.00015, SITE_LNG - 0.00020]
+    [SITE_LAT + 0.006, SITE_LNG - 0.006],
+    [SITE_LAT + 0.006, SITE_LNG + 0.008],
+    [SITE_LAT - 0.005, SITE_LNG + 0.008],
+    [SITE_LAT - 0.005, SITE_LNG - 0.006]
   ];
 
   var nodeMarkers = [];
@@ -1176,7 +1176,7 @@ html, body {
 
     map = L.map("mapContainer", {
       center: [SITE_LAT, SITE_LNG],
-      zoom: 18,
+      zoom: 14,
       zoomControl: true,
       attributionControl: true
     });
@@ -1197,9 +1197,9 @@ html, body {
     L.marker([SITE_LAT, SITE_LNG], {
       icon: L.divIcon({
         className: "map-building",
-        html: '<div style="text-align:center;line-height:1.4">AL UDEID AB<br><span style="font-size:7px;font-weight:400;opacity:0.6;letter-spacing:1px">PROTECTED ZONE</span></div>',
-        iconSize: [80, 28],
-        iconAnchor: [40, 14]
+        html: '<div style="text-align:center;line-height:1.5;background:rgba(0,0,0,0.6);padding:4px 10px;border-radius:3px;border:1px solid rgba(255,255,255,0.2)">AL UDEID AIR BASE<br><span style="font-size:9px;font-weight:400;opacity:0.7;letter-spacing:2px">PROTECTED ZONE</span></div>',
+        iconSize: [140, 40],
+        iconAnchor: [70, 20]
       })
     }).addTo(map);
 
@@ -1236,7 +1236,7 @@ html, body {
           : node.id + " <span style='opacity:0.5;font-size:8px'>" + node.type + "</span>";
 
         marker.bindTooltip(labelHtml, {
-          permanent: true,
+          permanent: !isPhone,
           direction: "right",
           offset: labelOffset,
           className: labelClass
