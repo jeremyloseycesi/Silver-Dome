@@ -706,6 +706,22 @@ html, body {
       border: none !important; box-shadow: none !important;
     }
     .map-node-label::before { display: none !important; }
+    .map-node-phone {
+      width: 12px; height: 12px; border-radius: 50%;
+      border: 1.5px solid rgba(255,255,255,0.6);
+      background: rgba(255,255,255,0.15);
+      cursor: grab;
+    }
+    .map-node-phone:hover { box-shadow: 0 0 6px rgba(255,255,255,0.3); }
+    .map-phone-label {
+      font-family: var(--mono) !important;
+      font-size: 8px !important; font-weight: 400 !important;
+      color: rgba(255,255,255,0.7) !important; white-space: nowrap;
+      background: rgba(0,0,0,0.5) !important;
+      padding: 1px 4px !important; border-radius: 2px !important;
+      border: none !important; box-shadow: none !important;
+    }
+    .map-phone-label::before { display: none !important; }
     .map-building {
       font-family: var(--mono);
       font-size: 10px; font-weight: 700;
@@ -722,7 +738,7 @@ html, body {
 <div class="topbar">
   <div class="topbar-left">
     <div class="logo">SILVER DOME</div>
-    <div class="site-tag" id="siteTag">SHACK15-SF</div>
+    <div class="site-tag" id="siteTag">AL-UDEID-QA</div>
     <div class="conn-indicator">
       <div class="conn-dot" id="connDot"></div>
       <span id="connLabel">DISCONNECTED</span>
@@ -882,7 +898,7 @@ html, body {
   <div class="map-area">
     <div id="mapContainer"></div>
     <div class="map-overlay" id="mapOverlay">
-      37.7955&deg;N, 122.3937&deg;W &nbsp; <span class="map-overlay-val" id="mapOverlayStatus">ALL CLEAR</span>
+      25.1174&deg;N, 51.3150&deg;E &nbsp; <span class="map-overlay-val" id="mapOverlayStatus">ALL CLEAR</span>
     </div>
     <!-- Camera PiP -->
     <div class="camera-pip" id="cameraPip">
@@ -917,8 +933,8 @@ html, body {
   var MAX_FEED    = 40;
   var MAX_RANGE   = 5;
   var SWEEP_SPEED = 30;
-  var SITE_LAT    = 37.7955;
-  var SITE_LNG    = -122.3937;
+  var SITE_LAT    = 25.1174;
+  var SITE_LNG    = 51.3150;
   var MAP_SCALE   = 200;
 
   var COL_BG       = "#1c2127";
@@ -1029,11 +1045,19 @@ html, body {
      PERIMETER DEFENSE NETWORK
      ================================================================ */
   var NODES = [
-    { id: "NODE-01", name: "Laptop (Primary)", type: "EO/IR/Audio", lat: SITE_LAT + 0.00035, lng: SITE_LNG - 0.00045, primary: true },
-    { id: "NODE-02", name: "Unit Alpha",       type: "Acoustic",    lat: SITE_LAT + 0.00055, lng: SITE_LNG + 0.00050 },
-    { id: "NODE-03", name: "Unit Bravo",       type: "Acoustic",    lat: SITE_LAT - 0.00050, lng: SITE_LNG + 0.00055 },
-    { id: "NODE-04", name: "Unit Charlie",     type: "Acoustic",    lat: SITE_LAT - 0.00055, lng: SITE_LNG - 0.00040 },
-    { id: "NODE-05", name: "Unit Delta",       type: "Acoustic/RF", lat: SITE_LAT + 0.00010, lng: SITE_LNG + 0.00075 }
+    // Hardware nodes (perimeter)
+    { id: "NODE-01", name: "Laptop (Primary)", type: "EO/IR/Audio", lat: SITE_LAT + 0.00035, lng: SITE_LNG - 0.00045, primary: true, kind: "hw" },
+    { id: "NODE-02", name: "Unit Alpha",       type: "Acoustic",    lat: SITE_LAT + 0.00055, lng: SITE_LNG + 0.00050, kind: "hw" },
+    { id: "NODE-03", name: "Unit Bravo",       type: "Acoustic",    lat: SITE_LAT - 0.00050, lng: SITE_LNG + 0.00055, kind: "hw" },
+    { id: "NODE-04", name: "Unit Charlie",     type: "Acoustic",    lat: SITE_LAT - 0.00055, lng: SITE_LNG - 0.00040, kind: "hw" },
+    { id: "NODE-05", name: "Unit Delta",       type: "Acoustic/RF", lat: SITE_LAT + 0.00010, lng: SITE_LNG + 0.00075, kind: "hw" },
+    // Phone mesh nodes (soldiers on base)
+    { id: "PH-01", name: "Sgt. Torres",  type: "Phone Mic", lat: SITE_LAT + 0.00008, lng: SITE_LNG - 0.00008, kind: "phone" },
+    { id: "PH-02", name: "Cpl. Reyes",   type: "Phone Mic", lat: SITE_LAT - 0.00005, lng: SITE_LNG + 0.00012, kind: "phone" },
+    { id: "PH-03", name: "Pvt. Kim",     type: "Phone Mic", lat: SITE_LAT + 0.00020, lng: SITE_LNG + 0.00015, kind: "phone" },
+    { id: "PH-04", name: "Sgt. Okafor",  type: "Phone Mic", lat: SITE_LAT - 0.00018, lng: SITE_LNG - 0.00015, kind: "phone" },
+    { id: "PH-05", name: "Lt. Park",     type: "Phone Mic", lat: SITE_LAT + 0.00002, lng: SITE_LNG + 0.00003, kind: "phone" },
+    { id: "PH-06", name: "Cpl. Davis",   type: "Phone Mic", lat: SITE_LAT - 0.00010, lng: SITE_LNG - 0.00002, kind: "phone" }
   ];
 
   // Building polygon (approximate rectangle around Shack15)
@@ -1113,10 +1137,15 @@ html, body {
 
   function renderNodeList() {
     var el = document.getElementById("nodeList");
+    var countEl = document.getElementById("nodeCount");
     if (!el) return;
-    var html = "";
-    for (var i = 0; i < NODES.length; i++) {
-      var n = NODES[i];
+    var hwNodes = NODES.filter(function(n) { return n.kind === "hw"; });
+    var phoneNodes = NODES.filter(function(n) { return n.kind === "phone"; });
+    if (countEl) countEl.textContent = NODES.length + " nodes";
+
+    var html = '<div style="font-size:9px;color:var(--text-dim);margin-bottom:3px;letter-spacing:0.5px">HARDWARE</div>';
+    for (var i = 0; i < hwNodes.length; i++) {
+      var n = hwNodes[i];
       var dotClass = n.primary ? "online" : "sim";
       var statusText = n.primary ? "LIVE" : "SIM";
       html += '<div class="node-item">'
@@ -1124,6 +1153,16 @@ html, body {
             + '<span class="node-name">' + n.id + '</span>'
             + '<span class="node-type">' + n.type + '</span>'
             + '<span class="node-status">' + statusText + '</span>'
+            + '</div>';
+    }
+    html += '<div style="font-size:9px;color:var(--text-dim);margin:5px 0 3px;letter-spacing:0.5px">PHONE MESH (' + phoneNodes.length + ' devices)</div>';
+    for (var j = 0; j < phoneNodes.length; j++) {
+      var p = phoneNodes[j];
+      html += '<div class="node-item">'
+            + '<div class="node-dot sim"></div>'
+            + '<span class="node-name">' + p.name + '</span>'
+            + '<span class="node-type">Acoustic</span>'
+            + '<span class="node-status">SIM</span>'
             + '</div>';
     }
     el.innerHTML = html;
@@ -1158,7 +1197,7 @@ html, body {
     L.marker([SITE_LAT, SITE_LNG], {
       icon: L.divIcon({
         className: "map-building",
-        html: '<div style="text-align:center;line-height:1.4">SHACK 15<br><span style="font-size:7px;font-weight:400;opacity:0.6;letter-spacing:1px">PROTECTED ZONE</span></div>',
+        html: '<div style="text-align:center;line-height:1.4">AL UDEID AB<br><span style="font-size:7px;font-weight:400;opacity:0.6;letter-spacing:1px">PROTECTED ZONE</span></div>',
         iconSize: [80, 28],
         iconAnchor: [40, 14]
       })
@@ -1167,23 +1206,40 @@ html, body {
     // Sensor nodes (draggable)
     for (var i = 0; i < NODES.length; i++) {
       (function(node, idx) {
-        var markerClass = node.primary ? "map-node primary" : "map-node";
+        var isPhone = node.kind === "phone";
+        var markerClass, markerSize, labelClass, labelOffset;
+
+        if (isPhone) {
+          markerClass = "map-node-phone";
+          markerSize = [12, 12];
+          labelClass = "map-phone-label";
+          labelOffset = [8, 0];
+        } else {
+          markerClass = node.primary ? "map-node primary" : "map-node";
+          markerSize = [20, 20];
+          labelClass = "map-node-label";
+          labelOffset = [12, 0];
+        }
+
         var marker = L.marker([node.lat, node.lng], {
           draggable: true,
           icon: L.divIcon({
             className: "",
             html: '<div class="' + markerClass + '"></div>',
-            iconSize: [20, 20],
-            iconAnchor: [10, 10]
+            iconSize: markerSize,
+            iconAnchor: [markerSize[0]/2, markerSize[1]/2]
           })
         }).addTo(map);
 
-        // Permanent tooltip as label
-        marker.bindTooltip(node.id + " <span style='opacity:0.5;font-size:8px'>" + node.type + "</span>", {
+        var labelHtml = isPhone
+          ? node.name
+          : node.id + " <span style='opacity:0.5;font-size:8px'>" + node.type + "</span>";
+
+        marker.bindTooltip(labelHtml, {
           permanent: true,
           direction: "right",
-          offset: [12, 0],
-          className: "map-node-label"
+          offset: labelOffset,
+          className: labelClass
         });
 
         marker.on("drag", function() { updateCoveragePolygon(); });
