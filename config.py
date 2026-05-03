@@ -101,10 +101,16 @@ FUSION_PROCESS_INTERVAL = 0.25   # how often fusion engine runs (seconds)
 # Confidence scores per sensor combination
 CONFIDENCE_RF_ONLY = 0.30
 CONFIDENCE_PIR_ONLY = 0.20
+CONFIDENCE_ACOUSTIC_ONLY = 0.25
 CONFIDENCE_RF_PIR = 0.65
 CONFIDENCE_RF_PIR_VISUAL = 0.90
 CONFIDENCE_RF_VISUAL = 0.70
 CONFIDENCE_PIR_VISUAL = 0.50
+CONFIDENCE_ACOUSTIC_VISUAL = 0.92       # audio + vision = very high confidence
+CONFIDENCE_ACOUSTIC_RF = 0.55
+CONFIDENCE_ACOUSTIC_RF_VISUAL = 0.95    # triple confirmation
+CONFIDENCE_ACOUSTIC_PIR_VISUAL = 0.88
+CONFIDENCE_ACOUSTIC_RF_PIR_VISUAL = 0.98  # all sensors = near certain
 
 # Thresholds
 FOUNDRY_WRITE_THRESHOLD = 0.60   # only write to Foundry above this

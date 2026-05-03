@@ -18,14 +18,20 @@ logger = logging.getLogger("silver_dome.fusion")
 # Keys are frozensets of active sensor types.
 # ---------------------------------------------------------------------------
 _CONFIDENCE_TABLE: dict[frozenset[str], float] = {
-    frozenset():                         0.0,
-    frozenset({"rf"}):                   config.CONFIDENCE_RF_ONLY,
-    frozenset({"pir"}):                  config.CONFIDENCE_PIR_ONLY,
-    frozenset({"rf", "pir"}):            config.CONFIDENCE_RF_PIR,
-    frozenset({"rf", "pir", "visual"}):  config.CONFIDENCE_RF_PIR_VISUAL,
-    frozenset({"rf", "visual"}):         config.CONFIDENCE_RF_VISUAL,
-    frozenset({"pir", "visual"}):        config.CONFIDENCE_PIR_VISUAL,
-    frozenset({"visual"}):               0.85,  # vision-primary: drone detection is high confidence
+    frozenset():                                    0.0,
+    frozenset({"rf"}):                              config.CONFIDENCE_RF_ONLY,
+    frozenset({"pir"}):                             config.CONFIDENCE_PIR_ONLY,
+    frozenset({"acoustic"}):                        config.CONFIDENCE_ACOUSTIC_ONLY,
+    frozenset({"rf", "pir"}):                       config.CONFIDENCE_RF_PIR,
+    frozenset({"rf", "pir", "visual"}):             config.CONFIDENCE_RF_PIR_VISUAL,
+    frozenset({"rf", "visual"}):                    config.CONFIDENCE_RF_VISUAL,
+    frozenset({"pir", "visual"}):                   config.CONFIDENCE_PIR_VISUAL,
+    frozenset({"visual"}):                          0.85,
+    frozenset({"acoustic", "visual"}):              config.CONFIDENCE_ACOUSTIC_VISUAL,
+    frozenset({"acoustic", "rf"}):                  config.CONFIDENCE_ACOUSTIC_RF,
+    frozenset({"acoustic", "rf", "visual"}):        config.CONFIDENCE_ACOUSTIC_RF_VISUAL,
+    frozenset({"acoustic", "pir", "visual"}):       config.CONFIDENCE_ACOUSTIC_PIR_VISUAL,
+    frozenset({"acoustic", "rf", "pir", "visual"}): config.CONFIDENCE_ACOUSTIC_RF_PIR_VISUAL,
 }
 
 # Deduplication window for Foundry writes (seconds)

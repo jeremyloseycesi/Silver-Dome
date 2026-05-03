@@ -21,6 +21,7 @@ from sensors.pir_sensor import PIRSensor
 from sensors.visual_sensor import VisualSensor
 from sensors.distance_sensor import DistanceSensor
 from sensors.drone_detector import DroneDetector
+from sensors.acoustic_sensor import AcousticSensor
 from fusion.engine import FusionEngine
 from gimbal.controller import GimbalController
 from comms.foundry_client import FoundryClient
@@ -119,6 +120,10 @@ def main():
     drone_detector = DroneDetector()
     log.info("Drone detector: %s", drone_detector.status())
 
+    # --- Acoustic Sensor (microphone) ---
+    acoustic = AcousticSensor()
+    log.info("Acoustic sensor: %s", acoustic.status())
+
     fusion = FusionEngine(
         event_queue=event_queue,
         gimbal_controller=gimbal,
@@ -131,13 +136,14 @@ def main():
 
     # --- Pre-flight health check ---
     preflight_check({
-        "drone_detector": drone_detector,
+        "drone_detector": drone_detector, "acoustic": acoustic,
         "visual": visual, "distance": distance,
         "gimbal": gimbal, "indicators": indicators, "foundry": foundry,
     }, log)
 
     # --- Register components for /api/status health endpoint ---
     dashboard.register_component("drone_detector", drone_detector)
+    dashboard.register_component("acoustic", acoustic)
     dashboard.register_component("visual", visual)
     dashboard.register_component("distance", distance)
     dashboard.register_component("gimbal", gimbal)
@@ -155,6 +161,14 @@ def main():
     )
     drone_thread.start()
     threads.append(("Drone Detector", drone_thread, drone_detector))
+
+    log.info("Starting Acoustic Sensor thread (microphone + FFT)...")
+    acoustic_thread = threading.Thread(
+        target=acoustic.run, args=(event_queue,),
+        name="acoustic-sensor", daemon=True
+    )
+    acoustic_thread.start()
+    threads.append(("Acoustic Sensor", acoustic_thread, acoustic))
 
     log.info("Starting Fusion Engine thread...")
     fusion_thread = threading.Thread(target=fusion.run, name="fusion-engine", daemon=True)
@@ -183,6 +197,7 @@ def main():
     # Stop all components
     log.info("Stopping components...")
     drone_detector.release()
+    acoustic.cleanup()
     fusion.stop()
     visual.release()
     distance.cleanup()

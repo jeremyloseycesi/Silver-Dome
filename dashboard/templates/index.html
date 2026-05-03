@@ -744,6 +744,7 @@ html, body {
             <div class="sensor-conf-item"><span class="sensor-conf-label">RF</span><div class="sensor-conf-track"><div class="sensor-conf-fill" id="confRf"></div></div><span class="sensor-conf-pct" id="confRfPct">--</span></div>
             <div class="sensor-conf-item"><span class="sensor-conf-label">PIR</span><div class="sensor-conf-track"><div class="sensor-conf-fill" id="confPir"></div></div><span class="sensor-conf-pct" id="confPirPct">--</span></div>
             <div class="sensor-conf-item"><span class="sensor-conf-label">CAM</span><div class="sensor-conf-track"><div class="sensor-conf-fill" id="confVis"></div></div><span class="sensor-conf-pct" id="confVisPct">--</span></div>
+            <div class="sensor-conf-item"><span class="sensor-conf-label">AUD</span><div class="sensor-conf-track"><div class="sensor-conf-fill" id="confAud"></div></div><span class="sensor-conf-pct" id="confAudPct">--</span></div>
           </div>
         </div>
       </div>
@@ -774,6 +775,11 @@ html, body {
           <div class="sensor-dot"></div>
           <span class="sensor-name">DIST</span>
           <span class="sensor-val" id="sensorDistVal">---</span>
+        </div>
+        <div class="sensor-item" id="sensorAudio">
+          <div class="sensor-dot"></div>
+          <span class="sensor-name">AUDIO</span>
+          <span class="sensor-val">Mic FFT</span>
         </div>
       </div>
       <div style="margin-top: 8px;">
@@ -904,7 +910,8 @@ html, body {
     rf:       document.getElementById("sensorRf"),
     pir:      document.getElementById("sensorPir"),
     visual:   document.getElementById("sensorCam"),
-    distance: document.getElementById("sensorDist")
+    distance: document.getElementById("sensorDist"),
+    acoustic: document.getElementById("sensorAudio")
   };
 
   /* ================================================================
@@ -952,7 +959,10 @@ html, body {
     var hasV = sensors.indexOf("visual") >= 0;
     var hasR = sensors.indexOf("rf") >= 0;
     var hasP = sensors.indexOf("pir") >= 0;
+    var hasA = sensors.indexOf("acoustic") >= 0;
+    if (hasV && hasA) return { type: "SHAHED-136 CONFIRMED" };
     if (hasV) return { type: "SHAHED-136" };
+    if (hasA) return { type: "Acoustic Contact" };
     if (hasR) return { type: "RF Emitter" };
     if (hasP) return { type: "Motion" };
     return { type: "Unknown" };
@@ -1231,6 +1241,7 @@ html, body {
           case "pir":      addFeedEntry("pir", "PIR", "Infrared motion signature"); break;
           case "visual":   addFeedEntry("visual", "VISION", "SHAHED-136 DETECTED - AI visual confirmation"); break;
           case "distance": addFeedEntry("distance", "DIST", "Range: " + (cur.range_m != null ? cur.range_m.toFixed(1) + "m" : "measuring")); break;
+          case "acoustic": addFeedEntry("acoustic", "AUDIO", "Drone acoustic signature detected"); break;
         }
       }
     }
@@ -1370,7 +1381,7 @@ html, body {
 
     // Per-sensor confidence bars
     var sc = state.sensor_confidence || {};
-    var scMap = [["confRf","confRfPct",sc.rf],["confPir","confPirPct",sc.pir],["confVis","confVisPct",sc.visual]];
+    var scMap = [["confRf","confRfPct",sc.rf],["confPir","confPirPct",sc.pir],["confVis","confVisPct",sc.visual],["confAud","confAudPct",sc.acoustic]];
     for (var si = 0; si < scMap.length; si++) {
       var sFill = document.getElementById(scMap[si][0]);
       var sPct = document.getElementById(scMap[si][1]);
