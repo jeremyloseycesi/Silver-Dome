@@ -19,9 +19,12 @@ logger = logging.getLogger(__name__)
 _GPIO_AVAILABLE = False
 try:
     import RPi.GPIO as GPIO
-    # Pi 5 imports fine but crashes at runtime — probe early
+    # Pi 5 imports and setmode() work, but setup() crashes with
+    # "Cannot determine SOC peripheral base address" — probe with a real pin
     GPIO.setmode(GPIO.BCM)
     GPIO.setwarnings(False)
+    GPIO.setup(config.LASER_PIN, GPIO.OUT, initial=GPIO.LOW)
+    GPIO.cleanup(config.LASER_PIN)
     _GPIO_AVAILABLE = True
 except (ImportError, RuntimeError):
     GPIO = None

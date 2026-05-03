@@ -23,6 +23,8 @@ try:
     import RPi.GPIO as GPIO  # type: ignore
     GPIO.setmode(GPIO.BCM)
     GPIO.setwarnings(False)
+    GPIO.setup(config.LED_GREEN_PIN, GPIO.OUT, initial=GPIO.LOW)
+    GPIO.cleanup(config.LED_GREEN_PIN)
     _GPIO_AVAILABLE = True
 except (ImportError, RuntimeError):
     GPIO = None  # type: ignore
