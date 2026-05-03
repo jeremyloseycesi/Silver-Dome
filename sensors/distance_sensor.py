@@ -209,22 +209,8 @@ class DistanceSensor:
     # ------------------------------------------------------------------
 
     def _measure_simulate(self) -> float:
-        """Fake a slowly drifting target between 1-3 m."""
-        # Drift the target
-        self._sim_target_m += self._sim_drift_dir * random.uniform(0.01, 0.08)
-
-        # Reverse drift at bounds
-        if self._sim_target_m >= 3.0:
-            self._sim_drift_dir = -1
-        elif self._sim_target_m <= 1.0:
-            self._sim_drift_dir = 1
-
-        self._sim_target_m = max(1.0, min(3.0, self._sim_target_m))
-
-        # Add sensor noise
-        noise = random.gauss(0, 0.02)
-        reading = self._sim_target_m + noise
-        return round(max(0.02, reading), 3)
+        """No fake distance readings -- only real hardware produces data."""
+        return -1.0
 
 
 # ---------------------------------------------------------------------------

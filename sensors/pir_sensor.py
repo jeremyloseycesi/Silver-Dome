@@ -107,26 +107,9 @@ class PIRSensor:
     # ------------------------------------------------------------------
 
     def _run_simulate(self, event_queue: queue.Queue) -> None:
-        logger.info("PIR sensor running in SIMULATE mode")
-
-        while self.running:
-            try:
-                # Random trigger every 4-10 seconds — use Event for fast stop
-                if self._stop_event.wait(timeout=random.uniform(4.0, 10.0)):
-                    break
-
-                evt = SensorEvent(
-                    sensor_type="pir",
-                    timestamp=time.time(),
-                    confidence=1.0,
-                    metadata={"pin_state": 1, "simulated": True},
-                )
-                event_queue.put(evt)
-                self._last_event_time = time.time()
-                logger.info("[SIM] PIR motion detected")
-
-            except Exception:
-                logger.exception("Error in PIR simulate loop")
+        logger.info("PIR sensor in SIMULATE mode -- no fake events (real-only mode)")
+        # Do nothing: wait until stopped so only real hardware produces events
+        self._stop_event.wait()
 
     # ------------------------------------------------------------------
     # Health / status

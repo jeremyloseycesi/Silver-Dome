@@ -169,6 +169,11 @@ class VisualSensor:
     # ------------------------------------------------------------------
 
     def _scan_simulate(self) -> Optional[SensorEvent]:
+        # No fake detections — only real camera/YOLO produces events
+        logger.debug("[SIM] Visual scan skipped -- no hardware, no fake events")
+        return None
+
+    def _scan_simulate_DISABLED(self) -> Optional[SensorEvent]:
         # Short delay to mimic inference time
         time.sleep(random.uniform(0.05, 0.15))
 
