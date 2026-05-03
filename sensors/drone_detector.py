@@ -2,6 +2,10 @@
 Silver Dome -- Drone Vision Detector
 Continuous webcam-based Shahed drone detection using YOLOv8.
 Runs as a thread, pushes SensorEvent objects to the shared queue.
+
+Architecture: two internal loops —
+  1. Fast capture loop (~30fps): grabs frames, encodes JPEG for MJPEG stream
+  2. Slow inference loop (~1fps): runs YOLO on latest frame, emits SensorEvents
 """
 import logging
 import os
@@ -21,8 +25,9 @@ logger = logging.getLogger("silver_dome.drone_detector")
 _MODELS_DIR = Path(__file__).parent.parent / "models"
 _SHAHED_MODEL = _MODELS_DIR / "shahed.pt"
 
-# Scan interval
-_SCAN_INTERVAL = 0.5  # seconds between inference frames
+# Intervals
+_CAPTURE_INTERVAL = 0.033  # ~30fps camera capture for smooth stream
+_INFERENCE_INTERVAL = 1.5  # seconds between YOLO runs (inference is ~0.5-1s)
 
 # Simulated sensor delay range (seconds) after a visual detection
 _SIM_DELAY_MIN = 0.05
@@ -43,9 +48,15 @@ class DroneDetector:
         self._last_detection_time: float = 0
         self._detection_count: int = 0
 
-        # Shared frame buffer for MJPEG streaming (latest annotated frame as JPEG bytes)
+        # Shared frame buffers
         self._frame_lock = threading.Lock()
         self._latest_jpeg: bytes | None = None
+        self._latest_raw_frame = None  # raw numpy frame for YOLO
+
+        # Latest detection overlay info (drawn on stream frames)
+        self._overlay_lock = threading.Lock()
+        self._overlay_boxes: list = []  # [(x1,y1,x2,y2,conf,cls_name), ...]
+        self._overlay_expire: float = 0  # timestamp when overlay should clear
 
         self._init_camera()
         self._init_model()
@@ -77,7 +88,7 @@ class DroneDetector:
         if _SHAHED_MODEL.exists():
             self._model = YOLO(str(_SHAHED_MODEL))
             self._model_name = "shahed-custom"
-            self._target_classes = [0]  # class 0 = shahed in custom model
+            self._target_classes = [0]
             self._class_names = {0: "shahed-136"}
             logger.info("Loaded custom Shahed model: %s", _SHAHED_MODEL)
             return
@@ -103,13 +114,12 @@ class DroneDetector:
         # Priority 3: Standard YOLOv8 with airplane class as proxy
         self._model = YOLO("yolov8n.pt")
         self._model_name = "yolov8n-coco"
-        # COCO class 4 = airplane, also 0 = person for testing
-        self._target_classes = [4]
-        self._class_names = {4: "shahed-136"}  # Rename for demo purposes
+        self._target_classes = [4]  # COCO class 4 = airplane
+        self._class_names = {4: "shahed-136"}
         logger.info("Loaded YOLOv8n COCO model (airplane class as Shahed proxy)")
 
     def run(self, event_queue: Queue) -> None:
-        """Main loop -- run as thread target."""
+        """Main loop -- run as thread target. Spawns capture + inference threads."""
         if self._cap is None or self._model is None:
             logger.error("DroneDetector cannot run: camera=%s model=%s",
                          self._cap is not None, self._model is not None)
@@ -117,57 +127,89 @@ class DroneDetector:
 
         self._running = True
         self._stop_event.clear()
-        logger.info("DroneDetector started (model=%s, interval=%.2fs)",
-                     self._model_name, _SCAN_INTERVAL)
+        logger.info("DroneDetector started (model=%s)", self._model_name)
 
+        # Start inference in a separate thread
+        inference_thread = threading.Thread(
+            target=self._inference_loop, args=(event_queue,),
+            name="drone-inference", daemon=True
+        )
+        inference_thread.start()
+
+        # Capture loop runs in this thread (fast, for MJPEG stream)
         try:
-            while not self._stop_event.is_set():
-                try:
-                    detection = self._scan_frame()
-                    if detection is not None:
-                        # Push visual detection
-                        event_queue.put(detection)
-                        self._detection_count += 1
-                        self._last_detection_time = time.time()
-
-                        # Generate simulated RF event (drone emitting RF)
-                        self._generate_sim_rf(event_queue, detection)
-
-                        # Generate simulated PIR event (heat signature)
-                        self._generate_sim_pir(event_queue)
-
-                except Exception:
-                    logger.exception("Error in drone detection scan")
-
-                self._stop_event.wait(timeout=_SCAN_INTERVAL)
+            self._capture_loop()
         finally:
             self._running = False
+            inference_thread.join(timeout=3)
             logger.info("DroneDetector stopped (total detections: %d)", self._detection_count)
 
-    def stop(self):
-        self._stop_event.set()
-
-    def release(self):
-        self.stop()
-        if self._cap is not None:
-            try:
-                self._cap.release()
-            except Exception:
-                pass
-            self._cap = None
-
-    def get_latest_jpeg(self) -> bytes | None:
-        """Return the most recent annotated frame as JPEG bytes (for MJPEG streaming)."""
-        with self._frame_lock:
-            return self._latest_jpeg
-
-    def _scan_frame(self) -> Optional[SensorEvent]:
-        """Capture one frame, run YOLO inference, return SensorEvent or None."""
-        ret, frame = self._cap.read()
-        if not ret or frame is None:
-            return None
-
+    def _capture_loop(self):
+        """Fast loop: grab frames, draw overlays, encode JPEG for stream."""
         cv2 = self._cv2
+        while not self._stop_event.is_set():
+            ret, frame = self._cap.read()
+            if not ret or frame is None:
+                self._stop_event.wait(timeout=0.1)
+                continue
+
+            # Store raw frame for inference thread
+            with self._frame_lock:
+                self._latest_raw_frame = frame.copy()
+
+            # Draw detection overlays from last inference
+            with self._overlay_lock:
+                boxes = self._overlay_boxes if time.time() < self._overlay_expire else []
+
+            frame_h, frame_w = frame.shape[:2]
+            for (x1, y1, x2, y2, conf, cls_name) in boxes:
+                color = (0, 0, 255)
+                cv2.rectangle(frame, (int(x1), int(y1)), (int(x2), int(y2)), color, 2)
+                label = f"SHAHED-136 {conf:.0%}"
+                label_size, _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.6, 2)
+                cv2.rectangle(frame, (int(x1), int(y1) - label_size[1] - 8),
+                              (int(x1) + label_size[0] + 4, int(y1)), color, -1)
+                cv2.putText(frame, label, (int(x1) + 2, int(y1) - 4),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2)
+
+            # Status overlay
+            status_text = "SCANNING..." if not boxes else f"THREAT DETECTED ({len(boxes)})"
+            status_color = (0, 180, 0) if not boxes else (0, 0, 255)
+            cv2.putText(frame, status_text, (10, 25),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.6, status_color, 2)
+
+            # Encode JPEG
+            _, jpeg = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 60])
+            with self._frame_lock:
+                self._latest_jpeg = jpeg.tobytes()
+
+            self._stop_event.wait(timeout=_CAPTURE_INTERVAL)
+
+    def _inference_loop(self, event_queue: Queue):
+        """Slow loop: run YOLO on latest frame, emit events."""
+        while not self._stop_event.is_set():
+            # Grab latest frame
+            with self._frame_lock:
+                frame = self._latest_raw_frame
+            if frame is None:
+                self._stop_event.wait(timeout=0.2)
+                continue
+
+            try:
+                detection = self._run_inference(frame)
+                if detection is not None:
+                    event_queue.put(detection)
+                    self._detection_count += 1
+                    self._last_detection_time = time.time()
+                    self._generate_sim_rf(event_queue, detection)
+                    self._generate_sim_pir(event_queue)
+            except Exception:
+                logger.exception("Error in drone inference")
+
+            self._stop_event.wait(timeout=_INFERENCE_INTERVAL)
+
+    def _run_inference(self, frame) -> Optional[SensorEvent]:
+        """Run YOLO on a frame, update overlay, return SensorEvent or None."""
         frame_h, frame_w = frame.shape[:2]
         frame_center_x = frame_w / 2.0
 
@@ -175,7 +217,7 @@ class DroneDetector:
 
         best_event = None
         best_conf = 0.0
-        detections = []  # all target detections for drawing
+        detections = []
 
         for result in results:
             if result.boxes is None:
@@ -218,29 +260,10 @@ class DroneDetector:
                     },
                 )
 
-        # Draw bounding boxes and labels on frame
-        for (x1, y1, x2, y2, conf, cls_name) in detections:
-            color = (0, 0, 255)  # red BGR
-            cv2.rectangle(frame, (int(x1), int(y1)), (int(x2), int(y2)), color, 2)
-            label = f"SHAHED-136 {conf:.0%}"
-            label_size, _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.6, 2)
-            cv2.rectangle(frame, (int(x1), int(y1) - label_size[1] - 8),
-                          (int(x1) + label_size[0] + 4, int(y1)), color, -1)
-            cv2.putText(frame, label, (int(x1) + 2, int(y1) - 4),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2)
-
-        # Status overlay (top-left)
-        status_text = "SCANNING..." if not detections else f"THREAT DETECTED ({len(detections)})"
-        status_color = (0, 180, 0) if not detections else (0, 0, 255)
-        cv2.putText(frame, status_text, (10, 25),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.6, status_color, 2)
-        cv2.putText(frame, f"MODEL: {self._model_name}", (10, frame_h - 10),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.4, (128, 128, 128), 1)
-
-        # Encode to JPEG and store for MJPEG streaming
-        _, jpeg = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 50])
-        with self._frame_lock:
-            self._latest_jpeg = jpeg.tobytes()
+        # Update overlay for capture loop to draw
+        with self._overlay_lock:
+            self._overlay_boxes = detections
+            self._overlay_expire = time.time() + _INFERENCE_INTERVAL + 0.5
 
         if best_event:
             logger.info(
@@ -252,14 +275,27 @@ class DroneDetector:
             )
         return best_event
 
+    def stop(self):
+        self._stop_event.set()
+
+    def release(self):
+        self.stop()
+        if self._cap is not None:
+            try:
+                self._cap.release()
+            except Exception:
+                pass
+            self._cap = None
+
+    def get_latest_jpeg(self) -> bytes | None:
+        """Return the most recent annotated frame as JPEG bytes (for MJPEG streaming)."""
+        with self._frame_lock:
+            return self._latest_jpeg
+
     def _generate_sim_rf(self, queue: Queue, visual_event: SensorEvent) -> None:
         """Generate a simulated RF event as if the drone is emitting signals."""
-        delay = random.uniform(_SIM_DELAY_MIN, _SIM_DELAY_MAX)
-        time.sleep(delay)
-
         signal_strength = random.uniform(12.0, 25.0)
         freq = random.choice([433.0, 915.0, 2420.0])
-
         evt = SensorEvent(
             sensor_type="rf",
             timestamp=time.time(),
@@ -273,13 +309,9 @@ class DroneDetector:
             },
         )
         queue.put(evt)
-        logger.debug("Simulated RF event: %.1f dB at %.0f MHz", signal_strength, freq)
 
     def _generate_sim_pir(self, queue: Queue) -> None:
         """Generate a simulated PIR event (heat signature from drone engine)."""
-        delay = random.uniform(_SIM_DELAY_MIN, _SIM_DELAY_MAX)
-        time.sleep(delay)
-
         evt = SensorEvent(
             sensor_type="pir",
             timestamp=time.time(),
@@ -292,7 +324,6 @@ class DroneDetector:
             },
         )
         queue.put(evt)
-        logger.debug("Simulated PIR event: drone heat signature")
 
     def status(self) -> dict:
         return {
@@ -304,36 +335,3 @@ class DroneDetector:
             "detection_count": self._detection_count,
             "last_detection": self._last_detection_time,
         }
-
-
-if __name__ == "__main__":
-    import importlib
-    os.environ.setdefault("SILVER_DOME_SIMULATE", "true")
-    importlib.reload(config)
-
-    logging.basicConfig(
-        level=logging.DEBUG,
-        format="%(asctime)s [%(name)s] %(levelname)s: %(message)s",
-    )
-
-    from queue import Queue
-    q = Queue()
-    detector = DroneDetector()
-    print(f"DroneDetector status: {detector.status()}")
-    print("Running for 10 seconds...")
-
-    t = threading.Thread(target=detector.run, args=(q,), daemon=True)
-    t.start()
-
-    try:
-        end_time = time.time() + 10
-        while time.time() < end_time:
-            while not q.empty():
-                evt = q.get_nowait()
-                print(f"  Event: {evt.sensor_type} conf={evt.confidence:.2f} meta={evt.metadata}")
-            time.sleep(0.5)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        detector.release()
-        print("Done.")
