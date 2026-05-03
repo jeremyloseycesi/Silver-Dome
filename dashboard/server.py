@@ -7,7 +7,9 @@ import logging
 import threading
 from pathlib import Path
 
-from flask import Flask, render_template
+import time
+
+from flask import Flask, render_template, Response
 from flask_socketio import SocketIO
 
 import config
@@ -46,9 +48,25 @@ class DashboardServer:
         def health():
             return {"status": "ok", "clients": self._clients, "mode": "simulate" if config.SIMULATE else "live"}
 
+        @self._app.route("/video_feed")
+        def video_feed():
+            """MJPEG stream from the drone detector camera."""
+            detector = self._components.get("drone_detector")
+            if detector is None or not hasattr(detector, "get_latest_jpeg"):
+                return "No camera available", 503
+
+            def generate():
+                while True:
+                    jpeg = detector.get_latest_jpeg()
+                    if jpeg is not None:
+                        yield (b"--frame\r\n"
+                               b"Content-Type: image/jpeg\r\n\r\n" + jpeg + b"\r\n")
+                    time.sleep(0.05)  # ~20 fps max
+
+            return Response(generate(), mimetype="multipart/x-mixed-replace; boundary=frame")
+
         @self._app.route("/api/status")
         def api_status():
-            import time
             components = {}
             for name, comp in self._components.items():
                 try:

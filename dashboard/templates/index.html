@@ -588,6 +588,93 @@ html, body {
     .sensor-conf-track { flex: 1; height: 3px; background: var(--bg); border-radius: 2px; overflow: hidden; }
     .sensor-conf-fill { height: 100%; width: 0%; background: var(--primary); border-radius: 2px; transition: width 0.5s ease; }
     .sensor-conf-pct { font-family: var(--mono); font-size: 9px; color: var(--text-dim); width: 26px; text-align: right; }
+    .threat-card-active.visible .threat-level-tag.high { color: var(--danger); font-weight: 700; }
+    .threat-card.threat-high { border-color: var(--danger); box-shadow: 0 0 20px rgba(205, 66, 70, 0.15); }
+
+    /* ---- Camera Feed ---- */
+    .camera-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: #000;
+      position: relative;
+      overflow: hidden;
+    }
+    .camera-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .camera-title {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      letter-spacing: 1px;
+    }
+    .camera-badge {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--success);
+      padding: 2px 8px;
+      border: 1px solid var(--success);
+      border-radius: 2px;
+    }
+    .camera-badge.threat {
+      color: var(--danger);
+      border-color: var(--danger);
+      animation: badge-pulse 1s ease-in-out infinite;
+    }
+    @keyframes badge-pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+    .camera-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      min-height: 0;
+    }
+    .camera-wrap img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+    .camera-overlay-tl {
+      position: absolute;
+      top: 8px;
+      left: 10px;
+      font-family: var(--mono);
+      font-size: 10px;
+      color: rgba(255,255,255,0.5);
+      letter-spacing: 1px;
+      pointer-events: none;
+    }
+    .camera-overlay-br {
+      position: absolute;
+      bottom: 8px;
+      right: 10px;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--success);
+      letter-spacing: 1px;
+      pointer-events: none;
+      padding: 2px 8px;
+      background: rgba(0,0,0,0.6);
+      border-radius: 2px;
+    }
+    .camera-overlay-br.threat {
+      color: var(--danger);
+      text-shadow: 0 0 10px rgba(205, 66, 70, 0.8);
+    }
 </style>
 </head>
 <body>
@@ -679,17 +766,17 @@ html, body {
         <div class="sensor-item" id="sensorRf">
           <div class="sensor-dot"></div>
           <span class="sensor-name">RF</span>
-          <span class="sensor-val">2.4GHz</span>
+          <span class="sensor-val">SIM</span>
         </div>
         <div class="sensor-item" id="sensorPir">
           <div class="sensor-dot"></div>
           <span class="sensor-name">PIR</span>
-          <span class="sensor-val">Motion</span>
+          <span class="sensor-val">SIM</span>
         </div>
         <div class="sensor-item" id="sensorCam">
           <div class="sensor-dot"></div>
-          <span class="sensor-name">CAM</span>
-          <span class="sensor-val">YOLOv8</span>
+          <span class="sensor-name">VISION</span>
+          <span class="sensor-val">Shahed AI</span>
         </div>
         <div class="sensor-item" id="sensorDist">
           <div class="sensor-dot"></div>
@@ -739,11 +826,26 @@ html, body {
 
   </div>
 
-  <!-- MAP (hero) -->
-  <div class="map-area">
-    <div id="mapContainer"></div>
-    <div class="map-overlay" id="mapOverlay">
-      37.7955&deg;N, 122.3937&deg;W &nbsp; <span class="map-overlay-val" id="mapOverlayStatus">ALL CLEAR</span>
+  <!-- MAIN CONTENT: Camera + Map -->
+  <div class="map-area" style="display: flex; flex-direction: column;">
+    <!-- Camera Feed (primary) -->
+    <div class="camera-area" id="cameraArea">
+      <div class="camera-header">
+        <span class="camera-title">LIVE CAMERA FEED</span>
+        <span class="camera-badge" id="cameraBadge">SCANNING</span>
+      </div>
+      <div class="camera-wrap">
+        <img id="cameraFeed" src="/video_feed" alt="Camera Feed" />
+        <div class="camera-overlay-tl" id="cameraOverlayTl">SILVER DOME // VISION AI</div>
+        <div class="camera-overlay-br" id="cameraOverlayBr">NO THREAT</div>
+      </div>
+    </div>
+    <!-- Map (secondary, smaller) -->
+    <div style="flex: 0 0 200px; position: relative;">
+      <div id="mapContainer" style="width: 100%; height: 100%;"></div>
+      <div class="map-overlay" id="mapOverlay">
+        37.7955&deg;N, 122.3937&deg;W &nbsp; <span class="map-overlay-val" id="mapOverlayStatus">ALL CLEAR</span>
+      </div>
     </div>
   </div>
 
@@ -862,10 +964,8 @@ html, body {
     var hasV = sensors.indexOf("visual") >= 0;
     var hasR = sensors.indexOf("rf") >= 0;
     var hasP = sensors.indexOf("pir") >= 0;
-    if (hasV && hasR) return { type: "Drone" };
-    if (hasV && hasP) return { type: "Person" };
-    if (hasR && !hasV) return { type: "RF Device" };
-    if (hasV) return { type: "UAV" };
+    if (hasV) return { type: "SHAHED-136" };
+    if (hasR) return { type: "RF Emitter" };
     if (hasP) return { type: "Motion" };
     return { type: "Unknown" };
   }
@@ -1141,7 +1241,7 @@ html, body {
         switch (curS[s]) {
           case "rf":       addFeedEntry("rf", "RF", "RF anomaly detected, 2.4GHz band"); break;
           case "pir":      addFeedEntry("pir", "PIR", "Infrared motion signature"); break;
-          case "visual":   addFeedEntry("visual", "CAM", "Visual target acquired, YOLOv8"); break;
+          case "visual":   addFeedEntry("visual", "VISION", "SHAHED-136 DETECTED - AI visual confirmation"); break;
           case "distance": addFeedEntry("distance", "DIST", "Range: " + (cur.range_m != null ? cur.range_m.toFixed(1) + "m" : "measuring")); break;
         }
       }
@@ -1167,7 +1267,7 @@ html, body {
     }
 
     if (cur.status !== prev.status) {
-      if (cur.status === "TRACKING") addFeedEntry("alert-high", "ALERT", "THREAT DETECTED - TRACKING");
+      if (cur.status === "TRACKING") addFeedEntry("alert-high", "ALERT", "SHAHED-136 DRONE DETECTED - TRACKING");
       else if (cur.status === "DETECTING") addFeedEntry("alert-medium", "FUSED", "Detection in progress");
       else if (cur.status === "ALL_CLEAR") addFeedEntry("sys", "CLEAR", "All clear");
     }
@@ -1241,6 +1341,13 @@ html, body {
       threatLevelTag.textContent = (state.threat_level || "LOW").toUpperCase();
       threatLevelTag.className = "threat-level-tag " + lvl;
 
+      // Highlight threat card border for high threats
+      var threatCard = document.querySelector('.threat-card');
+      if (threatCard) {
+        threatCard.classList.remove('threat-high');
+        if (lvl === 'high') threatCard.classList.add('threat-high');
+      }
+
       threatBearing.innerHTML = state.bearing_deg != null ? pad3(Math.round(state.bearing_deg)) + '<span class="threat-datum-unit">\u00B0</span>' : '---<span class="threat-datum-unit">\u00B0</span>';
       threatRange.innerHTML = state.range_m != null ? state.range_m.toFixed(1) + '<span class="threat-datum-unit">m</span>' : '---<span class="threat-datum-unit">m</span>';
 
@@ -1288,6 +1395,24 @@ html, body {
 
     // RF signal sparkline
     drawSparkline();
+
+    // Camera feed overlay
+    var cameraBadge = document.getElementById("cameraBadge");
+    var cameraOverlayBr = document.getElementById("cameraOverlayBr");
+    if (cameraBadge && cameraOverlayBr) {
+      var isThreat = state.status !== "ALL_CLEAR" && state.confidence > 0.1;
+      if (isThreat) {
+        cameraBadge.textContent = "THREAT DETECTED";
+        cameraBadge.className = "camera-badge threat";
+        cameraOverlayBr.textContent = "SHAHED-136 // CONF " + Math.round((state.confidence || 0) * 100) + "%";
+        cameraOverlayBr.className = "camera-overlay-br threat";
+      } else {
+        cameraBadge.textContent = "SCANNING";
+        cameraBadge.className = "camera-badge";
+        cameraOverlayBr.textContent = "NO THREAT";
+        cameraOverlayBr.className = "camera-overlay-br";
+      }
+    }
 
     updateMapThreats();
   }

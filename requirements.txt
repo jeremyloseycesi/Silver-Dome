@@ -5,9 +5,13 @@ numpy>=1.24
 # RF Sensor (RTL-SDR)
 pyrtlsdr>=0.2.92
 
-# Visual Sensor
+# Visual Sensor / Drone Detection
 opencv-python>=4.8
 ultralytics>=8.0
+
+# Roboflow (optional — for Shahed-136 pre-trained model)
+# roboflow>=1.1
+# inference>=0.9
 
 # GPIO (Raspberry Pi only — install on Pi)
 # RPi.GPIO>=0.7.1

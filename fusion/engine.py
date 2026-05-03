@@ -25,7 +25,7 @@ _CONFIDENCE_TABLE: dict[frozenset[str], float] = {
     frozenset({"rf", "pir", "visual"}):  config.CONFIDENCE_RF_PIR_VISUAL,
     frozenset({"rf", "visual"}):         config.CONFIDENCE_RF_VISUAL,
     frozenset({"pir", "visual"}):        config.CONFIDENCE_PIR_VISUAL,
-    frozenset({"visual"}):               0.0,  # visual alone is not meaningful
+    frozenset({"visual"}):               0.85,  # vision-primary: drone detection is high confidence
 }
 
 # Deduplication window for Foundry writes (seconds)

@@ -20,6 +20,7 @@ from sensors.rf_sensor import RFSensor
 from sensors.pir_sensor import PIRSensor
 from sensors.visual_sensor import VisualSensor
 from sensors.distance_sensor import DistanceSensor
+from sensors.drone_detector import DroneDetector
 from fusion.engine import FusionEngine
 from gimbal.controller import GimbalController
 from comms.foundry_client import FoundryClient
@@ -77,9 +78,10 @@ def main():
     parser.add_argument("--site-id", default=None, help="Override site ID")
     args = parser.parse_args()
 
-    if args.simulate:
-        os.environ["SILVER_DOME_SIMULATE"] = "true"
-        config.SIMULATE = True
+    # Force simulate mode for non-vision sensors (laptop mode)
+    os.environ["SILVER_DOME_SIMULATE"] = "true"
+    config.SIMULATE = True
+
     if args.site_id:
         config.SITE_ID = args.site_id
 
@@ -87,8 +89,8 @@ def main():
     log = logging.getLogger("silver-dome")
 
     log.info("=" * 60)
-    log.info("  SILVER DOME — Portable Drone Early-Warning System")
-    log.info("  Site: %s | Mode: %s", config.SITE_ID, "SIMULATE" if config.SIMULATE else "LIVE")
+    log.info("  SILVER DOME — Drone Early-Warning System")
+    log.info("  Site: %s | Mode: VISION-PRIMARY (laptop)", config.SITE_ID)
     log.info("=" * 60)
 
     # Shared event queue — all sensors publish here
@@ -105,7 +107,6 @@ def main():
 
     visual = VisualSensor()
     distance = DistanceSensor()
-    log.info("Distance sensor: %s", distance.get_type())
 
     foundry = FoundryClient()
 
@@ -114,8 +115,9 @@ def main():
     dashboard.start()
     log.info("Dashboard: %s", dashboard.url)
 
-    rf = RFSensor()
-    pir = PIRSensor()
+    # --- Drone Detector (vision-primary) ---
+    drone_detector = DroneDetector()
+    log.info("Drone detector: %s", drone_detector.status())
 
     fusion = FusionEngine(
         event_queue=event_queue,
@@ -129,13 +131,13 @@ def main():
 
     # --- Pre-flight health check ---
     preflight_check({
-        "rf": rf, "pir": pir, "visual": visual, "distance": distance,
+        "drone_detector": drone_detector,
+        "visual": visual, "distance": distance,
         "gimbal": gimbal, "indicators": indicators, "foundry": foundry,
     }, log)
 
     # --- Register components for /api/status health endpoint ---
-    dashboard.register_component("rf", rf)
-    dashboard.register_component("pir", pir)
+    dashboard.register_component("drone_detector", drone_detector)
     dashboard.register_component("visual", visual)
     dashboard.register_component("distance", distance)
     dashboard.register_component("gimbal", gimbal)
@@ -146,22 +148,20 @@ def main():
     # --- Start threads ---
     threads = []
 
-    log.info("Starting RF sensor thread...")
-    rf_thread = threading.Thread(target=rf.run, args=(event_queue,), name="rf-sensor", daemon=True)
-    rf_thread.start()
-    threads.append(("RF Sensor", rf_thread, rf))
-
-    log.info("Starting PIR sensor thread...")
-    pir_thread = threading.Thread(target=pir.run, args=(event_queue,), name="pir-sensor", daemon=True)
-    pir_thread.start()
-    threads.append(("PIR Sensor", pir_thread, pir))
+    log.info("Starting Drone Detector thread (webcam + YOLOv8)...")
+    drone_thread = threading.Thread(
+        target=drone_detector.run, args=(event_queue,),
+        name="drone-detector", daemon=True
+    )
+    drone_thread.start()
+    threads.append(("Drone Detector", drone_thread, drone_detector))
 
     log.info("Starting Fusion Engine thread...")
     fusion_thread = threading.Thread(target=fusion.run, name="fusion-engine", daemon=True)
     fusion_thread.start()
     threads.append(("Fusion Engine", fusion_thread, fusion))
 
-    log.info("All systems online. Monitoring...")
+    log.info("All systems online. Monitoring for Shahed drones...")
     log.info("-" * 60)
 
     # --- Graceful shutdown ---
@@ -182,8 +182,7 @@ def main():
 
     # Stop all components
     log.info("Stopping components...")
-    rf.stop()
-    pir.stop()
+    drone_detector.release()
     fusion.stop()
     visual.release()
     distance.cleanup()
