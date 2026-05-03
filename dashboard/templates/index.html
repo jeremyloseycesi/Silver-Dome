@@ -591,37 +591,44 @@ html, body {
     .threat-card-active.visible .threat-level-tag.high { color: var(--danger); font-weight: 700; }
     .threat-card.threat-high { border-color: var(--danger); box-shadow: 0 0 20px rgba(205, 66, 70, 0.15); }
 
-    /* ---- Camera Feed ---- */
-    .camera-area {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      background: #000;
-      position: relative;
+    /* ---- Camera PiP ---- */
+    .camera-pip {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 1000;
+      width: 320px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
       overflow: hidden;
+      background: var(--bg-panel);
+      box-shadow: 0 4px 16px rgba(0,0,0,0.5);
     }
-    .camera-header {
+    .camera-pip.threat-active {
+      border-color: var(--danger);
+      box-shadow: 0 4px 20px rgba(205, 66, 70, 0.3);
+    }
+    .camera-pip-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 6px 12px;
+      padding: 4px 8px;
       background: var(--bg-panel);
       border-bottom: 1px solid var(--border);
-      flex-shrink: 0;
     }
     .camera-title {
       font-family: var(--mono);
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 600;
       color: var(--text-secondary);
       letter-spacing: 1px;
     }
     .camera-badge {
       font-family: var(--mono);
-      font-size: 10px;
+      font-size: 9px;
       font-weight: 600;
       color: var(--success);
-      padding: 2px 8px;
+      padding: 1px 6px;
       border: 1px solid var(--success);
       border-radius: 2px;
     }
@@ -634,40 +641,25 @@ html, body {
       0%, 100% { opacity: 1; }
       50% { opacity: 0.5; }
     }
-    .camera-wrap {
-      flex: 1;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+    .camera-pip-wrap {
       position: relative;
-      min-height: 0;
+      line-height: 0;
     }
-    .camera-wrap img {
-      max-width: 100%;
-      max-height: 100%;
-      object-fit: contain;
-    }
-    .camera-overlay-tl {
-      position: absolute;
-      top: 8px;
-      left: 10px;
-      font-family: var(--mono);
-      font-size: 10px;
-      color: rgba(255,255,255,0.5);
-      letter-spacing: 1px;
-      pointer-events: none;
+    .camera-pip-wrap img {
+      width: 100%;
+      display: block;
     }
     .camera-overlay-br {
       position: absolute;
-      bottom: 8px;
-      right: 10px;
+      bottom: 4px;
+      right: 6px;
       font-family: var(--mono);
-      font-size: 12px;
+      font-size: 10px;
       font-weight: 700;
       color: var(--success);
       letter-spacing: 1px;
       pointer-events: none;
-      padding: 2px 8px;
+      padding: 1px 6px;
       background: rgba(0,0,0,0.6);
       border-radius: 2px;
     }
@@ -826,25 +818,21 @@ html, body {
 
   </div>
 
-  <!-- MAIN CONTENT: Camera + Map -->
-  <div class="map-area" style="display: flex; flex-direction: column;">
-    <!-- Camera Feed (primary) -->
-    <div class="camera-area" id="cameraArea">
-      <div class="camera-header">
-        <span class="camera-title">LIVE CAMERA FEED</span>
+  <!-- MAP (hero) with Camera PiP overlay -->
+  <div class="map-area">
+    <div id="mapContainer"></div>
+    <div class="map-overlay" id="mapOverlay">
+      37.7955&deg;N, 122.3937&deg;W &nbsp; <span class="map-overlay-val" id="mapOverlayStatus">ALL CLEAR</span>
+    </div>
+    <!-- Camera PiP -->
+    <div class="camera-pip" id="cameraPip">
+      <div class="camera-pip-header">
+        <span class="camera-title">LIVE FEED</span>
         <span class="camera-badge" id="cameraBadge">SCANNING</span>
       </div>
-      <div class="camera-wrap">
+      <div class="camera-pip-wrap">
         <img id="cameraFeed" src="/video_feed" alt="Camera Feed" />
-        <div class="camera-overlay-tl" id="cameraOverlayTl">SILVER DOME // VISION AI</div>
         <div class="camera-overlay-br" id="cameraOverlayBr">NO THREAT</div>
-      </div>
-    </div>
-    <!-- Map (secondary, smaller) -->
-    <div style="flex: 0 0 200px; position: relative;">
-      <div id="mapContainer" style="width: 100%; height: 100%;"></div>
-      <div class="map-overlay" id="mapOverlay">
-        37.7955&deg;N, 122.3937&deg;W &nbsp; <span class="map-overlay-val" id="mapOverlayStatus">ALL CLEAR</span>
       </div>
     </div>
   </div>
@@ -1396,21 +1384,24 @@ html, body {
     // RF signal sparkline
     drawSparkline();
 
-    // Camera feed overlay
+    // Camera PiP overlay
     var cameraBadge = document.getElementById("cameraBadge");
     var cameraOverlayBr = document.getElementById("cameraOverlayBr");
+    var cameraPip = document.getElementById("cameraPip");
     if (cameraBadge && cameraOverlayBr) {
       var isThreat = state.status !== "ALL_CLEAR" && state.confidence > 0.1;
       if (isThreat) {
-        cameraBadge.textContent = "THREAT DETECTED";
+        cameraBadge.textContent = "THREAT";
         cameraBadge.className = "camera-badge threat";
-        cameraOverlayBr.textContent = "SHAHED-136 // CONF " + Math.round((state.confidence || 0) * 100) + "%";
+        cameraOverlayBr.textContent = "SHAHED-136 " + Math.round((state.confidence || 0) * 100) + "%";
         cameraOverlayBr.className = "camera-overlay-br threat";
+        if (cameraPip) cameraPip.classList.add("threat-active");
       } else {
         cameraBadge.textContent = "SCANNING";
         cameraBadge.className = "camera-badge";
         cameraOverlayBr.textContent = "NO THREAT";
         cameraOverlayBr.className = "camera-overlay-br";
+        if (cameraPip) cameraPip.classList.remove("threat-active");
       }
     }
 
