@@ -898,7 +898,7 @@ html, body {
   <div class="map-area">
     <div id="mapContainer"></div>
     <div class="map-overlay" id="mapOverlay">
-      25.1186&deg;N, 51.3186&deg;E &nbsp; <span class="map-overlay-val" id="mapOverlayStatus">ALL CLEAR</span>
+      25.1175&deg;N, 51.3230&deg;E &nbsp; <span class="map-overlay-val" id="mapOverlayStatus">ALL CLEAR</span>
     </div>
     <!-- Camera PiP -->
     <div class="camera-pip" id="cameraPip">
@@ -933,8 +933,8 @@ html, body {
   var MAX_FEED    = 40;
   var MAX_RANGE   = 5;
   var SWEEP_SPEED = 30;
-  var SITE_LAT    = 25.1186;
-  var SITE_LNG    = 51.3186;
+  var SITE_LAT    = 25.1175;
+  var SITE_LNG    = 51.3230;
   var MAP_SCALE   = 200;
 
   var COL_BG       = "#1c2127";
@@ -1045,27 +1045,27 @@ html, body {
      PERIMETER DEFENSE NETWORK
      ================================================================ */
   var NODES = [
-    // Hardware nodes (perimeter — spread across base)
-    { id: "NODE-01", name: "Laptop (Primary)", type: "EO/IR/Audio", lat: SITE_LAT + 0.012, lng: SITE_LNG - 0.008,  primary: true, kind: "hw" },
-    { id: "NODE-02", name: "Unit Alpha",       type: "Acoustic",    lat: SITE_LAT + 0.014, lng: SITE_LNG + 0.015,  kind: "hw" },
-    { id: "NODE-03", name: "Unit Bravo",       type: "Acoustic",    lat: SITE_LAT - 0.013, lng: SITE_LNG + 0.018,  kind: "hw" },
-    { id: "NODE-04", name: "Unit Charlie",     type: "Acoustic",    lat: SITE_LAT - 0.015, lng: SITE_LNG - 0.012,  kind: "hw" },
-    { id: "NODE-05", name: "Unit Delta",       type: "Acoustic/RF", lat: SITE_LAT + 0.002, lng: SITE_LNG + 0.022,  kind: "hw" },
-    // Phone mesh nodes (soldiers across the base)
-    { id: "PH-01", name: "Sgt. Torres",  type: "Phone Mic", lat: SITE_LAT + 0.005,  lng: SITE_LNG - 0.003,  kind: "phone" },
-    { id: "PH-02", name: "Cpl. Reyes",   type: "Phone Mic", lat: SITE_LAT - 0.004,  lng: SITE_LNG + 0.007,  kind: "phone" },
-    { id: "PH-03", name: "Pvt. Kim",     type: "Phone Mic", lat: SITE_LAT + 0.008,  lng: SITE_LNG + 0.005,  kind: "phone" },
-    { id: "PH-04", name: "Sgt. Okafor",  type: "Phone Mic", lat: SITE_LAT - 0.007,  lng: SITE_LNG - 0.005,  kind: "phone" },
-    { id: "PH-05", name: "Lt. Park",     type: "Phone Mic", lat: SITE_LAT + 0.001,  lng: SITE_LNG + 0.002,  kind: "phone" },
-    { id: "PH-06", name: "Cpl. Davis",   type: "Phone Mic", lat: SITE_LAT - 0.002,  lng: SITE_LNG - 0.001,  kind: "phone" }
+    // Hardware nodes (outer perimeter fence line)
+    { id: "NODE-01", name: "Laptop (Primary)", type: "EO/IR/Audio", lat: 25.1280, lng: 51.3130, primary: true, kind: "hw" },
+    { id: "NODE-02", name: "Unit Alpha",       type: "Acoustic",    lat: 25.1280, lng: 51.3340, kind: "hw" },
+    { id: "NODE-03", name: "Unit Bravo",       type: "Acoustic",    lat: 25.1060, lng: 51.3340, kind: "hw" },
+    { id: "NODE-04", name: "Unit Charlie",     type: "Acoustic",    lat: 25.1060, lng: 51.3130, kind: "hw" },
+    { id: "NODE-05", name: "Unit Delta",       type: "Acoustic/RF", lat: 25.1175, lng: 51.3380, kind: "hw" },
+    // Phone mesh nodes (soldiers in built-up areas)
+    { id: "PH-01", name: "Sgt. Torres",  type: "Phone Mic", lat: 25.1200, lng: 51.3200, kind: "phone" },
+    { id: "PH-02", name: "Cpl. Reyes",   type: "Phone Mic", lat: 25.1150, lng: 51.3260, kind: "phone" },
+    { id: "PH-03", name: "Pvt. Kim",     type: "Phone Mic", lat: 25.1220, lng: 51.3270, kind: "phone" },
+    { id: "PH-04", name: "Sgt. Okafor",  type: "Phone Mic", lat: 25.1130, lng: 51.3190, kind: "phone" },
+    { id: "PH-05", name: "Lt. Park",     type: "Phone Mic", lat: 25.1185, lng: 51.3230, kind: "phone" },
+    { id: "PH-06", name: "Cpl. Davis",   type: "Phone Mic", lat: 25.1110, lng: 51.3250, kind: "phone" }
   ];
 
-  // Base compound polygon (main ops area)
+  // Base compound polygon (main built-up area east of runways)
   var BUILDING = [
-    [SITE_LAT + 0.006, SITE_LNG - 0.006],
-    [SITE_LAT + 0.006, SITE_LNG + 0.008],
-    [SITE_LAT - 0.005, SITE_LNG + 0.008],
-    [SITE_LAT - 0.005, SITE_LNG - 0.006]
+    [25.1250, 51.3170],
+    [25.1250, 51.3310],
+    [25.1100, 51.3310],
+    [25.1100, 51.3170]
   ];
 
   var nodeMarkers = [];
