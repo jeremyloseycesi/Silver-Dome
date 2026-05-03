@@ -10,6 +10,8 @@ from pathlib import Path
 from flask import Flask, render_template
 from flask_socketio import SocketIO
 
+import config
+
 log = logging.getLogger("silver-dome.dashboard")
 
 _TEMPLATE_DIR = Path(__file__).parent / "templates"
@@ -28,6 +30,7 @@ class DashboardServer:
         self._sio = SocketIO(self._app, async_mode="threading", cors_allowed_origins="*")
         self._clients: int = 0
         self._last_state: dict | None = None
+        self._components: dict[str, object] = {}
         self._register_routes()
         self._register_events()
 
@@ -41,7 +44,28 @@ class DashboardServer:
 
         @self._app.route("/health")
         def health():
-            return {"status": "ok", "clients": self._clients}
+            return {"status": "ok", "clients": self._clients, "mode": "simulate" if config.SIMULATE else "live"}
+
+        @self._app.route("/api/status")
+        def api_status():
+            import time
+            components = {}
+            for name, comp in self._components.items():
+                try:
+                    if hasattr(comp, "status"):
+                        components[name] = comp.status()
+                    else:
+                        components[name] = {"registered": True}
+                except Exception as e:
+                    components[name] = {"error": str(e)}
+            return {
+                "system": "silver-dome",
+                "timestamp": time.time(),
+                "mode": "simulate" if config.SIMULATE else "live",
+                "site_id": config.SITE_ID,
+                "dashboard_clients": self._clients,
+                "components": components,
+            }
 
     # ------------------------------------------------------------------
     # WebSocket events
@@ -63,6 +87,10 @@ class DashboardServer:
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------
+    def register_component(self, name: str, component):
+        """Register a component that exposes a status() method."""
+        self._components[name] = component
+
     def start(self):
         """Start the server in a daemon background thread."""
         if self._thread and self._thread.is_alive():

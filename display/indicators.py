@@ -140,6 +140,13 @@ class StatusIndicator:
     def state(self) -> str:
         return self._state
 
+    def status(self) -> dict:
+        return {
+            "name": "indicators",
+            "simulate": self._sim,
+            "state": self._state,
+        }
+
     def cleanup(self) -> None:
         """Turn off all LEDs and release GPIO resources."""
         with self._lock:

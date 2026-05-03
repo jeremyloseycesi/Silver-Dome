@@ -95,6 +95,15 @@ def main():
         dashboard=dashboard,
     )
 
+    # --- Register components for /api/status health endpoint ---
+    dashboard.register_component("rf", rf)
+    dashboard.register_component("pir", pir)
+    dashboard.register_component("visual", visual)
+    dashboard.register_component("distance", distance)
+    dashboard.register_component("gimbal", gimbal)
+    dashboard.register_component("indicators", indicators)
+    dashboard.register_component("fusion", fusion)
+
     # --- Start threads ---
     threads = []
 

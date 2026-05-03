@@ -23,6 +23,7 @@ class PIRSensor:
         self._stop_event = threading.Event()
         self._simulate = config.SIMULATE
         self._gpio = None
+        self._last_event_time: float = 0.0
 
         if not self._simulate:
             try:
@@ -93,6 +94,7 @@ class PIRSensor:
                             metadata={"pin_state": 1},
                         )
                         event_queue.put(evt)
+                        self._last_event_time = time.time()
                         logger.info("PIR triggered on GPIO %d", config.PIR_PIN)
 
             except Exception:
@@ -120,10 +122,24 @@ class PIRSensor:
                     metadata={"pin_state": 1, "simulated": True},
                 )
                 event_queue.put(evt)
+                self._last_event_time = time.time()
                 logger.info("[SIM] PIR motion detected")
 
             except Exception:
                 logger.exception("Error in PIR simulate loop")
+
+    # ------------------------------------------------------------------
+    # Health / status
+    # ------------------------------------------------------------------
+
+    def status(self) -> dict:
+        return {
+            "name": "pir",
+            "running": self.running,
+            "simulate": self._simulate,
+            "last_event": self._last_event_time if self._last_event_time > 0 else None,
+            "hardware": "gpio" if self._gpio is not None else "none",
+        }
 
     # ------------------------------------------------------------------
     # Cleanup

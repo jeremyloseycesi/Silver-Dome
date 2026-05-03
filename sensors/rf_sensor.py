@@ -31,6 +31,7 @@ class RFSensor:
         self._sdr = None
         self._simulate = config.SIMULATE
         self._noise_floor_db: float | None = None
+        self._last_event_time: float = 0.0
 
         # Try to open the SDR device eagerly so we know up-front if hardware
         # is present.  If not, fall back to simulation.
@@ -145,6 +146,7 @@ class RFSensor:
                         },
                     )
                     event_queue.put(evt)
+                    self._last_event_time = time.time()
                     logger.info(
                         "RF detection  +%.1f dB @ %.3f MHz  conf=%.2f",
                         spike,
@@ -190,6 +192,7 @@ class RFSensor:
                     },
                 )
                 event_queue.put(evt)
+                self._last_event_time = time.time()
                 logger.info(
                     "[SIM] RF detection  +%.1f dB @ %.3f MHz  conf=%.2f",
                     spike,
@@ -198,6 +201,20 @@ class RFSensor:
                 )
             except Exception:
                 logger.exception("Error in RF simulate loop")
+
+    # ------------------------------------------------------------------
+    # Health / status
+    # ------------------------------------------------------------------
+
+    def status(self) -> dict:
+        return {
+            "name": "rf",
+            "running": self.running,
+            "simulate": self._simulate,
+            "last_event": self._last_event_time if self._last_event_time > 0 else None,
+            "noise_floor_db": self._noise_floor_db,
+            "hardware": "rtl-sdr" if self._sdr is not None else "none",
+        }
 
     # ------------------------------------------------------------------
     # Cleanup

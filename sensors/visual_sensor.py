@@ -217,6 +217,18 @@ class VisualSensor:
         return evt
 
     # ------------------------------------------------------------------
+    # Health / status
+    # ------------------------------------------------------------------
+
+    def status(self) -> dict:
+        return {
+            "name": "visual",
+            "simulate": self._simulate,
+            "hardware": "camera" if self._cap is not None else "none",
+            "model": "drone" if self._use_drone_model else "coco",
+        }
+
+    # ------------------------------------------------------------------
     # Cleanup
     # ------------------------------------------------------------------
 

@@ -211,6 +211,18 @@ class GimbalController:
         self.tilt_to(90.0)
 
     # ------------------------------------------------------------------
+    # Health / status
+    # ------------------------------------------------------------------
+    def status(self) -> dict:
+        return {
+            "name": "gimbal",
+            "simulate": self._sim,
+            "bearing": round(self.current_bearing, 1),
+            "tilt": round(self._tilt_angle, 1),
+            "laser_active": self._laser_active,
+        }
+
+    # ------------------------------------------------------------------
     # Cleanup
     # ------------------------------------------------------------------
     def cleanup(self):

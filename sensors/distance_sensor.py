@@ -112,6 +112,13 @@ class DistanceSensor:
         """Return sensor type: 'hc-sr04', 'vl53l0x', or 'simulate'."""
         return self._sensor_type
 
+    def status(self) -> dict:
+        return {
+            "name": "distance",
+            "simulate": self._simulate,
+            "hardware": self._sensor_type,
+        }
+
     def cleanup(self) -> None:
         """Release hardware resources."""
         if self._tof is not None:

@@ -95,6 +95,23 @@ class FusionEngine:
         self._radar_history: list[tuple[float, float, float]] = []
 
     # ------------------------------------------------------------------
+    # Health / status
+    # ------------------------------------------------------------------
+
+    def status(self) -> dict:
+        with self._window_lock:
+            window_size = len(self._window)
+        return {
+            "name": "fusion",
+            "running": self._running,
+            "confidence": round(self._prev_confidence, 3),
+            "active_sensors": sorted(self._active_sensor_types()),
+            "window_events": window_size,
+            "laser_locked": self._laser_locked,
+            "is_clear": self._is_clear,
+        }
+
+    # ------------------------------------------------------------------
     # Thread lifecycle
     # ------------------------------------------------------------------
 
